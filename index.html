@@ -93,6 +93,25 @@
     .week-cal.swipe-out-left  { transform: translateX(-20px); opacity: 0; }
     .week-cal.swipe-out-right { transform: translateX(20px); opacity: 0; }
 
+    /* Home · semana (hoy en color, el resto apagado) */
+    .wk-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+    .wk-card { position: relative; width: 100%; height: 64px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); display: flex; align-items: center; gap: 14px; padding: 0 16px; text-align: left; cursor: pointer; color: var(--text-2); font-family: inherit; }
+    .wk-card:active { transform: scale(0.98); }
+    .wk-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(.45); opacity: .55; }
+    .wk-shade { position: absolute; inset: 0; background: linear-gradient(to right, rgba(10,10,10,.75), rgba(10,10,10,.25)); }
+    .wk-date, .wk-name, .wk-status { position: relative; }
+    .wk-date { width: 34px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+    .wk-date b { font-size: 11px; font-weight: 800; letter-spacing: .4px; }
+    .wk-date span { font-size: 18px; font-weight: 800; }
+    .wk-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wk-status { flex-shrink: 0; font-size: 11px; font-weight: 700; }
+    .wk-card.today { height: 104px; border: 2px solid var(--accent); color: #fff; }
+    .wk-card.today img { filter: none; opacity: 1; }
+    .wk-card.today .wk-date { color: var(--accent); }
+    .wk-card.today .wk-name { font-size: 20px; font-weight: 800; text-shadow: 0 1px 5px rgba(0,0,0,.6); }
+    .wk-card.today .wk-status { background: var(--gold); color: #0a0a0a; border-radius: 999px; padding: 5px 11px; }
+    .wk-card.today .wk-status.done { background: var(--success); color: #fff; }
+
     /* Log Training hero card */
     .log-training-hero { width: 100%; background: var(--accent); color: #000; border-radius: var(--radius-lg); padding: 22px; display: flex; align-items: center; gap: 16px; margin-bottom: 18px; transition: transform 0.1s; text-align: left; }
     .log-training-hero:active { transform: scale(0.98); }
@@ -385,9 +404,9 @@
   <div id="home-datebar"></div>
   <div id="sync-status"></div>
   <div id="home-day">
-    <div id="review-banner"></div>
     <div id="whoop-cards"></div>
     <div id="today-activities"></div>
+    <div id="review-banner"></div>
     <div id="nutrition-summary"></div>
     <div id="steps-card"></div>
     <div id="weight-card"></div>
@@ -481,7 +500,7 @@
   <div class="header"><h1>Ajustes</h1></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Conexiones</div>
   <div id="gcal-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong style="color:var(--accent)">2026.11.21</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong style="color:var(--accent)">2026.12.08</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -707,7 +726,7 @@ const DAY_EXERCISES = {
   // ═══ Rediseño oct-2026 (Fase 1: técnica y conexión). Cada ejercicio lleva su porqué (campo why). ═══
   tiron: [ // UPPER A — lunes
     { id: 'incline-db', sets: 3, reps: '8-12', rir: 'RIR 2-3', rest: "3'", aprox: 2, ss_group: null, notes: 'Pecho sup · 30° · bajada 3", pausa 1" abajo · 24/mano',
-      why: 'MÚSCULOS: pecho superior (clavicular); deltoide anterior y tríceps secundarios. POR QUÉ ESTE: tu prioridad estética es el pecho superior y las mancuernas dan un rango más largo que la barra — la hipertrofia es mayor cuando el músculo trabaja estirado. 30° y no 45°: a 45° el deltoide anterior roba. Mancuernas y no máquina en Fase 1: exigen estabilizadores = conexión. POR QUÉ PRIMERO: el compuesto más demandante del día, cuando estás 100% fresco. El militar no aparece este día (presses nunca seguidos). PROGRESIÓN: +2 kg/mano cuando las 3 series lleguen a 12 con RIR 2. ALTERNATIVAS: press inclinado máquina Technogym · inclinado con barra solo con spotter/Smith.' },
+      why: 'MÚSCULOS: pecho superior (clavicular); deltoide anterior y tríceps secundarios. POR QUÉ ESTE: tu prioridad estética es el pecho superior y las mancuernas dan un rango más largo que la barra — la hipertrofia es mayor cuando el músculo trabaja estirado. 30° y no 45°: a 45° el deltoide anterior roba. Mancuernas y no máquina en Fase 1: exigen estabilizadores = conexión. POR QUÉ PRIMERO: el compuesto más demandante del día, cuando estás 100% fresco. El militar no aparece este día (presses nunca seguidos). PROGRESIÓN: +2 kg/mano cuando las 3 series lleguen a 12 con RPE 3. ALTERNATIVAS: press inclinado máquina Technogym · inclinado con barra solo con spotter/Smith.' },
     { id: 'lat-pulldown', sets: 3, reps: '8-12', rir: 'RIR 2', rest: "2,5'", aprox: 1, ss_group: null, notes: 'Dorsal · prono medio · pausa 1" en el pecho alto, subida 3" · 55-60',
       why: 'MÚSCULOS: dorsal ancho; espalda media y bíceps secundarios. POR QUÉ ESTE: vertical + horizontal por día (idea tuya, mejor que la original): dorsal 2×/semana con carga ajustable — las dominadas van el miércoles. Prono MEDIO, no ancho: el ancho acorta el rango y carga el hombro. POR QUÉ SEGUNDO: el tirón antagonista del press — se alternan y ninguno interfiere al otro (series agonista-antagonista, Robbins 2010). CUES: escápulas abajo antes de tirar, torso 10-15° atrás, codos a las costillas, la subida lenta es la mitad del estímulo. ALTERNATIVAS: jalón neutro en V · jalón unilateral en polea.' },
     { id: 'lateral-raise-cable', sets: 3, reps: '12-15 por lado', rir: 'RIR 1-2', rest: "1,5'", aprox: 0, ss_group: null, notes: 'Lateral · polea baja, cable POR DETRÁS del cuerpo · hasta la horizontal · 5-7,5',
@@ -737,7 +756,7 @@ const DAY_EXERCISES = {
     { id: 'bulgarian-split', sets: 2, reps: '8-10 por pierna', rir: 'RIR 2', rest: "2,5'", aprox: 1, ss_group: null, notes: 'Torso RECTO (bias cuádriceps) · ⇄ ATG split squat alternando semanas · 10-12/mano',
       why: 'MÚSCULOS: cuádriceps; glúteo secundario; estabilidad de cadera. POR QUÉ ESTE: tu decisión, correcta: unilateral para corregir desbalances, torso recto para sesgar cuádriceps y no sobrecargar glúteo. La sentadilla con barra queda afuera hasta sentirte balanceado (candidata Etapa 2). Alternar con el ATG split squat (pie trasero en el piso, rodilla muy adelante, talón apoyado): el ATG carga el cuádriceps y la rodilla en rango largo — tu cuád es el músculo peor servido del programa. POR QUÉ PRIMERO: el ejercicio más técnico y de más equilibrio del día va fresco (el ejercicio que va antes rinde más — Simão 2012). CUES: pie delantero bien adelante, rodilla sin dolor manda la profundidad, bajada 3". ALTERNATIVAS: ATG split squat · prensa.' },
     { id: 'rdl', sets: 2, reps: '8-10', rir: 'RIR 3', rest: "3'", aprox: 1, ss_group: null, notes: 'RDL con MANCUERNAS · técnica, no carga · la cadera va atrás · bajar hasta el isquio tirante · 12-14/mano · progresa solo con la regla del día siguiente',
-      why: 'MÚSCULOS: isquiotibiales en estiramiento; glúteo secundario; erectores en isométrico. POR QUÉ ESTE: la única bisagra de cadera cargada del programa — la habilidad que protege la espalda en la vida real. El isquio crece más trabajado estirado (RDL) que acortado (curl). Mancuernas en Fase 1: a los costados del cuerpo acortan la palanca sobre la lumbar (la barra tiene que rodear rodillas y tibias en piernas de 1,96), agarre neutro = menos trapecio. Tu resonancia lumbar está limpia y el pinchazo nunca ocurrió DURANTE un RDL: no hay motivo médico para excluirlo, sí para dosificarlo (2 series, RIR 3). POR QUÉ SEGUNDO: la bisagra con el tronco fresco — después de dos gestos de glúteo, el erector toma el relevo. ALTERNATIVAS: RDL con barra (Etapa 2) · curl femoral acostado si el sacro está cargado.' },
+      why: 'MÚSCULOS: isquiotibiales en estiramiento; glúteo secundario; erectores en isométrico. POR QUÉ ESTE: la única bisagra de cadera cargada del programa — la habilidad que protege la espalda en la vida real. El isquio crece más trabajado estirado (RDL) que acortado (curl). Mancuernas en Fase 1: a los costados del cuerpo acortan la palanca sobre la lumbar (la barra tiene que rodear rodillas y tibias en piernas de 1,96), agarre neutro = menos trapecio. Tu resonancia lumbar está limpia y el pinchazo nunca ocurrió DURANTE un RDL: no hay motivo médico para excluirlo, sí para dosificarlo (2 series, RPE 2). POR QUÉ SEGUNDO: la bisagra con el tronco fresco — después de dos gestos de glúteo, el erector toma el relevo. ALTERNATIVAS: RDL con barra (Etapa 2) · curl femoral acostado si el sacro está cargado.' },
     { id: 'hip-thrust', sets: 2, reps: '8-10', rir: 'RIR 2', rest: "3'", aprox: 2, ss_group: null, notes: 'Glúteo · 70 (dato fresco: 80×10 el 9/9) · pausa 2" arriba · mentón al pecho, cuello neutro · costillas abajo',
       why: 'MÚSCULOS: glúteo mayor; isquios secundarios. POR QUÉ ESTE: el ejercicio de glúteo con mejor relación estímulo/fatiga para tu columna — espalda alta apoyada, carga por la cadera, tensión máxima con la cadera extendida. La cadena posterior fuerte es el guardián del sacro (glúteo débil → erectores compensan → tu síntoma). Máquina Technogym si existe (menos armado, más seguro para el cuello). 2 series y no 3: tres gestos de glúteo seguidos son lo que te "anula" — 2 series de calidad a 70 con pausa valen lo que 3 a 60. POR QUÉ TERCERO: baja demanda técnica y columna apoyada = tolera la fatiga sin degradarse. ALTERNATIVAS: hip thrust en máquina · puente de glúteo con barra en el piso.' },
     { id: 'leg-press', sets: 2, reps: '10-12', rir: 'RIR 2-3', rest: "2,5'", aprox: 1, ss_group: null, notes: 'Cuádriceps · columna apoyada · sin despegar el sacro del respaldo abajo · calibrar',
@@ -1462,7 +1481,12 @@ function showScreen(name) {
 }
 
 document.querySelectorAll('.nav-btn[data-screen]').forEach(btn => {
-  btn.addEventListener('click', () => showScreen(btn.dataset.screen));
+  btn.addEventListener('click', () => {
+    if (btn.dataset.screen === 'home') { homeView = 'week'; viewDate = todayStr(); }
+    // Un día futuro solo se mira desde el Home: en las otras pestañas se carga siempre sobre hoy.
+    else if (viewDate && viewDate > todayStr()) viewDate = todayStr();
+    showScreen(btn.dataset.screen);
+  });
 });
 
 function showLogTrainingModal() {
@@ -1485,7 +1509,7 @@ function confirmLogTraining() {
 
 let viewedWeekOffset = 0; // 0 = semana actual, -1 = anterior, 1 = siguiente, etc.
 let viewDate = null;       // fecha que se está mirando en el Home (ISO)
-let homeView = 'day';      // 'day' | 'week' | 'historico'
+let homeView = 'week';     // 'week' (default al abrir) | 'day' | 'historico'
 
 const DAY_LONG_NAMES_ES = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const MONTHS_ES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1749,10 +1773,14 @@ function dateLabel(dateStr) {
   if (dateStr === dateToISO(y)) return 'Ayer';
   return capFirst(new Date(dateStr + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'short' }));
 }
+function dayTitle(dateStr) {
+  return capFirst(new Date(dateStr + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''));
+}
+function lastViewableDate() { return addDaysISO(mondayOf(todayStr()), 6); }
 function shiftView(delta) {
   const d = viewDateObj(); d.setDate(d.getDate() + delta);
   const iso = dateToISO(d);
-  if (iso > todayStr()) return; // sin futuro
+  if (iso > lastViewableDate()) return; // hasta el domingo de esta semana
   viewDate = iso; renderHome();
 }
 function shiftWeek(delta) {
@@ -1792,7 +1820,7 @@ function collectDataDates() {
 
 function renderDateBar() {
   const el = document.getElementById('home-datebar'); if (!el) return;
-  const segs = [['day', 'Día'], ['week', 'Semana'], ['historico', 'Histórico']];
+  const segs = [['week', 'Semana'], ['day', 'Día'], ['historico', 'Histórico']];
   const toggle = segs.map(([v, lbl]) => {
     const on = homeView === v;
     return `<button onclick="setHomeView('${v}')" style="flex:1;text-align:center;font-size:13px;font-weight:700;padding:7px;border:none;border-radius:8px;cursor:pointer;background:${on ? 'var(--surface)' : 'transparent'};color:${on ? 'var(--text)' : 'var(--text-2)'}">${lbl}</button>`;
@@ -1801,13 +1829,14 @@ function renderDateBar() {
   const cur = viewDate || todayStr();
   if (homeView === 'day') {
     const atToday = cur === todayStr();
+    const atEnd = cur >= lastViewableDate();
     navRow = `<div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px">
       <button onclick="shiftView(-1)" style="background:none;border:none;color:var(--text-2);font-size:26px;line-height:1;cursor:pointer;padding:0 6px">‹</button>
       <div style="text-align:center">
-        <div style="font-size:15px;font-weight:700;color:var(--text)">${dateLabel(cur)}</div>
-        ${atToday ? '' : `<button onclick="goToday()" style="background:none;border:none;color:var(--accent-2);font-size:12px;font-weight:600;cursor:pointer;padding:2px 0">ir a hoy</button>`}
+        <div style="font-size:17px;font-weight:800;color:var(--text)">${dayTitle(cur)}</div>
+        ${atToday ? '<div style="color:var(--accent);font-size:12px;font-weight:700;padding:2px 0">Hoy</div>' : `<button onclick="goToday()" style="background:none;border:none;color:var(--accent-2);font-size:12px;font-weight:600;cursor:pointer;padding:2px 0">ir a hoy</button>`}
       </div>
-      <button onclick="shiftView(1)" ${atToday ? 'disabled' : ''} style="background:none;border:none;color:${atToday ? 'var(--text-3)' : 'var(--text-2)'};font-size:26px;line-height:1;cursor:${atToday ? 'default' : 'pointer'};padding:0 6px">›</button>
+      <button onclick="shiftView(1)" ${atEnd ? 'disabled' : ''} style="background:none;border:none;color:${atEnd ? 'var(--text-3)' : 'var(--text-2)'};font-size:26px;line-height:1;cursor:${atEnd ? 'default' : 'pointer'};padding:0 6px">›</button>
     </div>`;
   } else if (homeView === 'week') {
     navRow = `<div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px">
@@ -1819,36 +1848,41 @@ function renderDateBar() {
   el.innerHTML = `<div style="display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px">${toggle}</div>${navRow}<div style="height:12px"></div>`;
 }
 
+// Qué hay en un día: lo hecho + lo pendiente. Lo usan la semana y el día, así nunca se contradicen.
+function dayItems(ds) {
+  const mk = (id, done) => { const t = DAY_TEMPLATES.find(tp => tp.type_id === id); return { type_id: id, name: t ? t.name : id, category: t ? t.category : '', done }; };
+  const doneIds = [...new Set(workoutsForDate(ds).map(w => w.type_id))];
+  let planIds = getDayPlan(ds);
+  // Día pasado de esta semana sin nada cargado: mostrar lo que tocaba ese día del split.
+  if (!planIds.length && !doneIds.length && ds < todayStr() && mondayOf(ds) === mondayOf(todayStr())) {
+    planIds = templatesForWeekday(getWeekday(new Date(ds + 'T00:00:00'))).filter(t => t.category !== 'rest').map(t => t.type_id);
+  }
+  return [...doneIds.map(id => mk(id, true)), ...planIds.filter(id => !doneIds.includes(id)).map(id => mk(id, false))];
+}
+
+// Semana de lunes a domingo: hoy en color, el resto en gris apagado (todos se pueden tocar).
 function renderHomeWeek() {
   const el = document.getElementById('home-week'); if (!el) return;
-  const ws = getWeekStart(viewDateObj());
-  let cells = '', doneCount = 0, mealDays = 0;
+  const monday = mondayOf(viewDate || todayStr());
+  let html = '';
   for (let i = 0; i < 7; i++) {
-    const d = new Date(ws); d.setDate(d.getDate() + i);
-    const ds = dateToISO(d);
-    const data = dayHasData(ds);
-    if (data.tr) doneCount++;
-    if (data.ml) mealDays++;
-    const isToday = ds === todayStr();
-    const isSel = ds === (viewDate || todayStr());
-    const future = ds > todayStr();
-    let dots = '';
-    if (data.tr) dots += `<span style="width:5px;height:5px;border-radius:50%;background:var(--accent-2)"></span>`;
-    if (data.ml) dots += `<span style="width:5px;height:5px;border-radius:50%;background:var(--accent)"></span>`;
-    if (data.st) dots += `<span style="width:5px;height:5px;border-radius:50%;background:var(--gold)"></span>`;
-    cells += `<div onclick="${future ? '' : `pickDay('${ds}')`}" style="text-align:center;padding:9px 0;border-radius:8px;cursor:${future ? 'default' : 'pointer'};opacity:${future ? '.4' : '1'};background:${isSel ? 'var(--surface-2)' : 'transparent'};border:1px solid ${isSel ? 'var(--accent)' : 'transparent'}">
-      <div style="font-size:10px;color:var(--text-3)">${['L', 'M', 'M', 'J', 'V', 'S', 'D'][i]}</div>
-      <div style="font-size:15px;font-weight:700;color:${isToday ? 'var(--accent)' : 'var(--text)'}">${d.getDate()}</div>
-      <div style="display:flex;gap:2px;justify-content:center;margin-top:4px;min-height:5px">${dots}</div>
-    </div>`;
+    const ds = addDaysISO(monday, i);
+    const isToday = ds === todayStr(), isPast = ds < todayStr();
+    const all = dayItems(ds);
+    const done = all.filter(a => a.done), pending = all.filter(a => !a.done);
+    const shown = isPast && done.length ? done : all; // pasado: manda lo que se hizo
+    const name = shown.length ? shown.map(a => a.name).join(' + ') : (isPast && monday !== mondayOf(todayStr()) ? 'Sin registro' : 'Descanso');
+    const status = !shown.length ? '' : (done.length && (isPast || !pending.length)) ? '✓ Hecho' : isPast ? 'No realizado' : isToday ? 'Pendiente' : '';
+    const photo = workoutPhoto(shown.length ? shown[0].type_id : 'rest');
+    html += `<button type="button" class="wk-card${isToday ? ' today' : ''}" onclick="pickDay('${ds}')">
+      <img src="${photo}" alt="">
+      <span class="wk-shade"></span>
+      <span class="wk-date"><b>${dayShortName(i + 1).replace('MIE', 'MIÉ').replace('SAB', 'SÁB')}</b><span>${+ds.slice(8)}</span></span>
+      <span class="wk-name">${name}</span>
+      ${status ? `<span class="wk-status${status === '✓ Hecho' ? ' done' : ''}">${status}</span>` : ''}
+    </button>`;
   }
-  el.innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:14px">${cells}</div>
-    <div style="display:flex;gap:8px;margin-bottom:6px">
-      <div style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px"><div style="font-size:11px;color:var(--text-3)">Entrenos</div><div style="font-size:18px;font-weight:800;color:var(--text)">${doneCount}</div></div>
-      <div style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px"><div style="font-size:11px;color:var(--text-3)">Días con comida</div><div style="font-size:18px;font-weight:800;color:var(--text)">${mealDays} / 7</div></div>
-    </div>
-    <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:8px">Tocá un día para abrirlo</div>`;
+  el.innerHTML = `<div class="wk-list">${html}</div>`;
 }
 
 function renderHomeHistorico() {
@@ -1897,6 +1931,8 @@ function renderHome() {
     renderReviewBanner();
     renderWhoopDashboard();
     renderTodayActivities();
+    const dayExtras = ['nutrition-summary', 'steps-card', 'weight-card', 'quicklog-row', 'review-banner'];
+    dayExtras.forEach(id => { const x = document.getElementById(id); if (x) x.style.display = viewDate > todayStr() ? 'none' : ''; });
     renderStepsCard();
     renderWeightCard();
     renderNutritionSummary();
@@ -2197,6 +2233,16 @@ function swapExercise(exId) {
   renderStrengthDay(currentDayTypeId, currentDayDate);
 }
 
+// La rutina está escrita en RIR; en pantalla se muestra en RPE 1-5, la escala que se carga
+// (RPE 5 = fallo, 4 = quedaba 1 rep, 3 = quedaban 2, 2 = quedaban 3).
+function rpeTarget(rir) {
+  const m = String(rir || '').match(/^RIR (\d)(?:-(\d))?/);
+  if (!m) return /^fallo/i.test(rir || '') ? 'RPE 5' : '';
+  const toRpe = n => Math.max(1, Math.min(5, 5 - n));
+  const hi = toRpe(+m[1]), lo = toRpe(+(m[2] || m[1]));
+  return lo === hi ? `RPE ${hi}` : `RPE ${lo}-${hi}`;
+}
+
 function renderStrengthDay(typeId, dateStr) {
   const prescribed = dayPrescription(typeId, dateStr);
   const draft = loadOrCreateDraft(typeId, dateStr, () => {
@@ -2227,24 +2273,10 @@ function renderStrengthDay(typeId, dateStr) {
     }
   });
   currentDraft = draft;
-  saveDraft(typeId, dateStr, draft);
+  if (dateStr <= todayStr()) saveDraft(typeId, dateStr, draft); // mirar un día futuro no congela los pesos sugeridos
 
   const content = document.getElementById('day-content');
   let html = '';
-  // Protocolo escapular (desde 17/10, 5º episodio): calor fijo de todo día de tren superior.
-  if (['tiron', 'empuje', 'upper-c'].includes(typeId)) {
-    html += `<details style="background:var(--surface);border:1px solid var(--gold);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px">
-      <summary style="cursor:pointer;font-weight:800;font-size:14px;list-style:none">🛡️ Protocolo escapular · 7' antes de la 1ª serie <span style="color:var(--text-3);font-weight:600;font-size:12px">(tocá)</span></summary>
-      <div style="color:var(--text-2);font-size:13px;line-height:1.55;margin-top:8px">
-        <div>1 · <b>Gato-camello</b> 10 lentos — movilidad dorsal</div>
-        <div>2 · <b>Wall slides</b> 2×8 — subir sin despegar antebrazos de la pared, hombros abajo</div>
-        <div>3 · <b>Scapular push-ups</b> 2×10 — en plancha, solo juntar/separar omóplatos (serrato)</div>
-        <div>4 · <b>Colgarse activo</b> 2×6 — colgar → deprimir y retraer escápulas sin flexionar codos → soltar. <i>El gesto que falló el 15/10, aislado.</i></div>
-        <div>5 · <b>Banda pull-apart</b> 2×15 — livianísimo</div>
-        <div style="margin-top:8px;padding:8px 10px;background:var(--surface-2);border-radius:10px;color:var(--text)"><b>Regla de la rep en toda tracción:</b> colgar → "hombros al bolsillo trasero" → recién ahí tirar. Si la escápula sube antes de tirar, esa rep no cuenta. Dominadas en agarre <b>neutro</b> (o jalón) hasta que el set sea automático.</div>
-      </div>
-    </details>`;
-  }
   html += '<button class="add-exercise-btn" onclick="showPickExerciseModal()">+ Agregar ejercicio</button>';
   html += '<div class="exercise-list">';
 
@@ -2257,7 +2289,7 @@ function renderStrengthDay(typeId, dateStr) {
     const isFirst = idx === 0;
     const isLast = idx === draft.exercise_order.length - 1;
     const metaLine = meta
-      ? `${ssTag}<span>${meta.sets}×${meta.reps}</span>${meta.rir ? `<span>· ${meta.rir}</span>` : ''}${meta.rest ? `<span>· ⏱ ${meta.rest}</span>` : ''}${meta.aprox ? `<span>· ${meta.aprox} aprox</span>` : ''}${meta.notes ? `<span class="note">${meta.notes}</span>` : ''}`
+      ? `${ssTag}<span>${meta.sets}×${meta.reps}</span>${rpeTarget(meta.rir) ? `<span>· ${rpeTarget(meta.rir)}</span>` : ''}`
       : `<span class="badge">extra</span><span>${ex.primary || ''}</span>`;
     const whyHTML = meta && meta.why
       ? `<details style="margin:8px 0 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 11px"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--accent-2);list-style:none">🧠 ¿Por qué este ejercicio?</summary><div style="color:var(--text-2);font-size:12px;line-height:1.5;margin-top:7px">${meta.why.replace(/(MÚSCULOS|POR QUÉ ESTE[^:]*|POR QUÉ (PRIMERO|SEGUNDO|TERCERO|CUARTO|ACÁ|ÚLTIMO)|CUES?|PROGRESIÓN|ALTERNATIVAS|CONDICIÓN):/g, '<br><b style="color:var(--text)">$1:</b>').replace(/^<br>/, '')}</div></details>`
@@ -2311,7 +2343,6 @@ function renderStrengthDay(typeId, dateStr) {
           <div class="exercise-collapse"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></div>
         </div>
         <div class="exercise-body">
-          ${whyHTML}
           ${lastSessionHTML}
           ${suggestionHTML}
           <div class="exercise-actions">
@@ -2322,6 +2353,7 @@ function renderStrengthDay(typeId, dateStr) {
           <div class="sets-table-header"><span>#</span><span>${loadUnitLabel(exId)}</span><span>Reps</span><span>RPE</span><span></span></div>
           <div class="sets-list" id="sets-${exId}">${renderSets(exId, sets, history)}</div>
           <button class="add-set-btn" onclick="addSet('${exId}')">+ Agregar serie</button>
+          ${whyHTML}
         </div>
       </div>
     `;
@@ -3716,9 +3748,32 @@ async function loadWhoopState() {
     whoopState.recovery = rec || null;
     whoopState.strain = cyc || null;
     whoopState.sleep = slp || null;
+    whoopDays = {}; // datos frescos → se vuelve a pedir el día que se esté mirando
   } catch (e) {
     console.warn('whoop state load failed', e);
   }
+}
+
+// Whoop de un día puntual (el que se está mirando en el Home)
+let whoopDays = {};
+async function loadWhoopDay(ds) {
+  if (!currentSession || whoopDays[ds]) return;
+  const uid = currentSession.user.id;
+  const slot = whoopDays[ds] = { loading: true };
+  try {
+    const [rec, cyc, slp] = await Promise.all([
+      sb.from('whoop_recovery').select('date, recovery_score, hrv_rmssd').eq('user_id', uid).eq('date', ds).limit(1).maybeSingle(),
+      sb.from('whoop_cycles').select('date, day_strain, avg_hr').eq('user_id', uid).eq('date', ds).order('day_strain', { ascending: false }).limit(1).maybeSingle(),
+      sb.from('whoop_sleep').select('date, performance_pct, light_min, rem_min, slow_wave_min').eq('user_id', uid).eq('date', ds).eq('is_nap', false).order('total_in_bed_min', { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    if (rec.error || cyc.error || slp.error) throw (rec.error || cyc.error || slp.error);
+    Object.assign(slot, { recovery: rec.data, strain: cyc.data, sleep: slp.data });
+  } catch (e) {
+    console.warn('whoop day load failed', e);
+    slot.error = true;
+  }
+  slot.loading = false;
+  if (viewDate === ds) renderWhoopDashboard();
 }
 
 // Una de las 3 cards de Whoop (Strain / Sleep / Recovery)
@@ -3733,7 +3788,8 @@ function whoopMiniCard(label, valueHTML, sub, color) {
 function renderWhoopDashboard() {
   const el = document.getElementById('whoop-cards');
   if (!el) return;
-  if ((viewDate || todayStr()) !== todayStr()) { el.innerHTML = ''; return; }
+  const ds = viewDate || todayStr();
+  if (ds > todayStr() || (!whoopState.connected && ds !== todayStr())) { el.innerHTML = ''; return; }
   const wlogo = '<span style="font-weight:800;letter-spacing:.5px;color:var(--text-2);font-size:12px">WHOOP</span>';
 
   if (!whoopState.connected) {
@@ -3745,6 +3801,10 @@ function renderWhoopDashboard() {
       </div>`;
     return;
   }
+
+  if (!whoopDays[ds]) loadWhoopDay(ds);
+  const day = whoopDays[ds] || { loading: true };
+  const noData = day.loading ? 'cargando…' : day.error ? 'error al cargar' : 'sin datos';
 
   const syncLabel = whoopState.loading ? 'Sincronizando…' : '↻ Sincronizar';
 
@@ -3762,15 +3822,15 @@ function renderWhoopDashboard() {
     </div>`;
   };
 
-  const cyc = whoopState.strain;
+  const cyc = day.strain;
   const strainCard = ring('Strain',
     cyc && cyc.day_strain != null ? cyc.day_strain.toFixed(1) : '—',
-    cyc ? whoopDate(cyc.date) : 'sin datos',
+    cyc ? (cyc.avg_hr != null ? `FC media ${Math.round(cyc.avg_hr)}` : 'del día') : noData,
     cyc && cyc.day_strain != null ? cyc.day_strain / 21 : 0, 'var(--accent-2)');
 
-  const slp = whoopState.sleep;
+  const slp = day.sleep;
   const sleepP = slp ? slp.performance_pct : null;
-  let sleepSub = 'sin datos';
+  let sleepSub = noData;
   if (slp) {
     const asleep = (slp.light_min || 0) + (slp.rem_min || 0) + (slp.slow_wave_min || 0);
     sleepSub = `${Math.floor(asleep / 60)}h ${asleep % 60}m`;
@@ -3779,9 +3839,9 @@ function renderWhoopDashboard() {
     sleepP != null ? `${Math.round(sleepP)}%` : '—', sleepSub,
     sleepP != null ? sleepP / 100 : 0, sleepColor(sleepP));
 
-  const rec = whoopState.recovery;
+  const rec = day.recovery;
   const rScore = rec ? rec.recovery_score : null;
-  const recSub = rec && rec.hrv_rmssd != null ? `HRV ${Math.round(rec.hrv_rmssd)}ms` : (rec ? whoopDate(rec.date) : 'sin datos');
+  const recSub = rec && rec.hrv_rmssd != null ? `HRV ${Math.round(rec.hrv_rmssd)}ms` : (rec ? 'del día' : noData);
   const recCard = ring('Recovery',
     rScore != null ? `${Math.round(rScore)}%` : '—', recSub,
     rScore != null ? rScore / 100 : 0, recoveryColor(rScore));
@@ -4034,7 +4094,7 @@ suggestNextSession = function (exId, repsRange, dateStr) {
     const since = loadWorkouts().some(w => w.date >= FASE1.start && w.date < (dateStr || todayStr()) && w.sets && (w.sets[exId] || []).some(s => s.weight !== '' && s.weight != null && s.reps));
     if (!since) {
       const w = FASE1.loads[exId];
-      return { weight: w, action: 'first', note: `Carga de arranque Fase 1 (técnica y conexión)${w === '' ? ' — calibrá: el peso que te deje terminar el rango con RIR 2-3' : ' · bajada 3", RIR 2-3 · se sube cuando todas las series lleguen al tope del rango'}`, last_weight: null, last_avg_rpe: null, last_date: null, last_sets: [] };
+      return { weight: w, action: 'first', note: `Carga de arranque Fase 1 (técnica y conexión)${w === '' ? ' — calibrá: el peso que te deje terminar el rango con RPE 2-3' : ' · RPE 2-3 · se sube cuando todas las series lleguen al tope del rango'}`, last_weight: null, last_avg_rpe: null, last_date: null, last_sets: [] };
     }
   }
   return _suggestRdl(exId, repsRange, dateStr);
@@ -4375,46 +4435,39 @@ function renderChangePlanBody() {
 function renderTodayActivities() {
   const el = document.getElementById('today-activities');
   if (!el) return;
-  const ICONS = { strength: '🏋️', cardio_intervals: '⚡', cardio_steady: '🏃', sport: '🎾', mobility: '🧘', rest: '😴' };
   const ds = viewDate || todayStr();
-  const planIds = getDayPlan(ds);
-  const done = workoutsForDate(ds);
-  const doneIds = new Set(done.map(w => w.type_id));
-  let items = planIds.map(id => { const t = DAY_TEMPLATES.find(tp => tp.type_id === id); return t ? { type_id: id, name: t.name, category: t.category } : null; }).filter(Boolean);
-  done.forEach(w => {
-    if (!items.some(it => it.type_id === w.type_id)) {
-      const t = DAY_TEMPLATES.find(tp => tp.type_id === w.type_id);
-      items.push({ type_id: w.type_id, name: t ? t.name : (w.name || w.type_id), category: t ? t.category : '' });
-    }
-  });
-  const isPast = ds < todayStr();
-  let inner;
-  if (!items.length) {
-    inner = `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;color:var(--text-3);font-size:13px">Día de descanso. Tocá "Cambiar" si querés hacer algo.</div>`;
-  } else {
-    const isToday = ds === todayStr();
-    inner = items.map(a => {
-      const isDone = doneIds.has(a.type_id);
-      const badge = isDone
-        ? `<span style="display:flex;align-items:center;gap:5px;background:var(--success);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:5px 11px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Hecho</span>`
-        : isPast
-          ? `<span style="background:rgba(0,0,0,.5);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:12px;font-weight:700;border-radius:999px;padding:5px 11px">No realizado</span>`
-          : `<span style="background:var(--gold);color:#0a0a0a;font-size:12px;font-weight:800;border-radius:999px;padding:5px 11px">Pendiente</span>`;
-      const skipBtn = (isToday && !isDone && WEEK_SEQUENCE.includes(a.type_id))
-        ? `<button onclick="event.stopPropagation();skipSession('${a.type_id}')" style="background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:4px 10px;cursor:pointer">Saltear ›</button>`
-        : '';
-      return `<div onclick="openDay('${a.type_id}','${ds}')" style="position:relative;height:104px;border-radius:var(--radius);overflow:hidden;cursor:pointer;margin-bottom:10px;background:var(--surface-2)">
+  const isToday = ds === todayStr(), isFuture = ds > todayStr();
+  const items = dayItems(ds);
+  const pending = items.filter(a => !a.done), doneItems = items.filter(a => a.done);
+  const hero = (onclick, label, sub) => `<button class="log-training-hero" style="margin-bottom:10px" onclick="${onclick}">
+      <div class="log-training-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+      <div class="log-training-hero-text"><div class="log-training-hero-label">${label}</div><div class="log-training-hero-sub">${sub}</div></div>
+    </button>`;
+  const link = (onclick, txt) => `<button onclick="${onclick}" style="background:none;border:none;color:var(--accent-2);font-size:13px;font-weight:600;cursor:pointer;padding:4px 0">${txt}</button>`;
+  const label = isFuture ? 'Ver entrenamiento' : 'Log training';
+
+  // Lo ya hecho: card con foto; se toca para verlo o editarlo
+  const doneHTML = doneItems.map(a => `<div onclick="openDay('${a.type_id}','${ds}')" style="position:relative;height:104px;border-radius:var(--radius);overflow:hidden;cursor:pointer;margin-bottom:10px;background:var(--surface-2)">
         <img src="${workoutPhoto(a.type_id)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">
         <div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,.15) 55%, rgba(0,0,0,.05))"></div>
-        ${skipBtn ? `<div style="position:absolute;top:10px;right:12px">${skipBtn}</div>` : ''}
         <div style="position:absolute;left:15px;right:13px;bottom:12px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px">
           <span style="color:#fff;font-weight:800;font-size:18px;letter-spacing:-.01em;text-shadow:0 1px 5px rgba(0,0,0,.6)">${a.name}</span>
-          ${badge}
+          <span style="display:flex;align-items:center;gap:5px;background:var(--success);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:5px 11px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Hecho</span>
         </div>
-      </div>`;
-    }).join('');
-    if (isToday && queueGuardNote) inner = `<div style="color:var(--text-3);font-size:12px;margin-bottom:8px">${queueGuardNote}</div>` + inner;
-  }
+      </div>`).join('');
+
+  const heroHTML = pending.length
+    ? pending.map(a => hero(`openDay('${a.type_id}','${ds}')`, label, a.name)).join('')
+    : doneItems.length || isFuture ? '' : hero('showLogTrainingModal()', label, isToday ? 'Hoy es descanso · elegí qué hacer' : 'Elegí qué entrenaste');
+  const restHTML = isFuture && !items.length ? `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px;color:var(--text-3);font-size:13px">Día de descanso.</div>` : '';
+
+  const links = [];
+  if (!isFuture && doneItems.length && !pending.length) links.push(link('showLogTrainingModal()', '+ Log otro'));
+  if (ds >= todayStr()) links.push(link(`openChangePlan('${ds}')`, 'Cambiar'));
+  if (isToday) pending.filter(a => WEEK_SEQUENCE.includes(a.type_id)).forEach(a => links.push(link(`skipSession('${a.type_id}')`, pending.length > 1 ? 'Saltear ' + a.name : 'Saltear')));
+  const guard = isToday && queueGuardNote ? `<div style="color:var(--text-3);font-size:12px;margin-bottom:8px">${queueGuardNote}</div>` : '';
+  const inner = `${doneHTML}${heroHTML}${restHTML}${guard}<div style="display:flex;gap:18px;justify-content:center;margin-bottom:14px">${links.join('')}</div>`;
+
   const notice = (ds === todayStr()) ? (weeklyCoachHTML() + dayAfterCheckHTML() + recoveryHintHTML() + weekNoticeHTML()) : '';
   const fw = fase1Week();
   const faseHTML = (ds === todayStr()) ? `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:11px 14px;margin-bottom:12px">
@@ -4422,18 +4475,14 @@ function renderTodayActivities() {
         <span style="font-weight:800;font-size:13px">${fw <= FASE1.weeks ? `🟢 Fase 1 · técnica y conexión · semana ${fw}/${FASE1.weeks}` : '🟡 Fase 1 completa — toca evaluar el pase a Fase 2'}</span>
         <span style="color:var(--text-3);font-size:11px">5 fijos/sem</span>
       </div>
-      <div style="color:var(--text-3);font-size:11px;margin-top:3px">Pasa a Fase 2 con ≥4 de 5 sesiones cada semana + 0 episodios. Semana 1 = adaptación (RIR 3-4). Viernes libre · domingo bonus.</div>
+      <div style="color:var(--text-3);font-size:11px;margin-top:3px">Pasa a Fase 2 con ≥4 de 5 sesiones cada semana + 0 episodios. Semana 1 = adaptación (RPE 1-2). Viernes libre · domingo bonus.</div>
       <details style="margin-top:6px"><summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--accent-2);list-style:none">📡 Radar — para días bonus o si falta algo</summary>
         <div style="color:var(--text-2);font-size:11px;line-height:1.5;margin-top:5px">· <b>Bonus del domingo:</b> trote suave en zona, pádel o natación — cuentan, no se exigen.<br>· <b>Si el sábado se acorta:</b> pushdown 3×12-15 el martes antes de la cinta.<br>· <b>Cuádriceps/rodilla:</b> ATG split squat (⇄ de la búlgara) o goblet squat liviana como aproximación.<br>· <b>Glúteo medio:</b> monster walk con banda en el calor de piernas.<br>· <b>Fase 2:</b> Nordic curl, RDL con barra, prono ancho, sentadilla candidata, pasadas al menú del martes.</div>
       </details>
     </div>` : '';
   el.innerHTML = `<div style="margin-bottom:16px">
-    ${faseHTML}${notice}
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <span style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px">Actividad</span>
-      <button onclick="openChangePlan('${ds}')" style="background:none;border:none;color:var(--accent-2);font-size:13px;font-weight:600;cursor:pointer">Cambiar</button>
-    </div>
     ${inner}
+    ${notice}${faseHTML}
   </div>`;
 }
 
@@ -5059,7 +5108,13 @@ async function refreshWhoopOnResume() {
     whoopRefreshInFlight = false;
   }
 }
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+  // Reabrir la PWA después de 30' = abrirla de nuevo: semana actual (salvo en medio de un entreno)
+  if (hiddenAt && Date.now() - hiddenAt > 30 * 60000 && currentScreen === 'home' && currentSession) {
+    homeView = 'week'; viewDate = todayStr(); renderHome();
+  }
   if (document.visibilityState === 'visible') refreshWhoopOnResume();
 });
 window.addEventListener('pageshow', () => refreshWhoopOnResume());
