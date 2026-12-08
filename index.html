@@ -500,7 +500,7 @@
   <div class="header"><h1>Ajustes</h1></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Conexiones</div>
   <div id="gcal-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong style="color:var(--accent)">2026.12.08</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.08.2</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -5108,6 +5108,23 @@ async function refreshWhoopOnResume() {
     whoopRefreshInFlight = false;
   }
 }
+// ── Auto-actualización: la PWA del iPhone queda congelada en memoria y sigue mostrando la versión vieja.
+// Al abrir o volver, se compara con la publicada y, si cambió, se recarga sola. Solo en el Home: nunca en
+// medio de un entreno. Cada versión se intenta una sola vez, para no quedar recargando en loop.
+async function checkForUpdate() {
+  if (currentScreen !== 'home' || document.querySelector('.modal-overlay.open')) return;
+  try {
+    const res = await fetch(location.pathname, { cache: 'reload' }); // además renueva la copia guardada
+    if (!res.ok) return;
+    const m = (await res.text()).match(/id="app-version"[^>]*>([\d.]+)</);
+    if (!m || m[1] === document.getElementById('app-version').textContent) return;
+    if (sessionStorage.getItem('hf_update_tried') === m[1]) return;
+    if (currentScreen !== 'home' || document.querySelector('.modal-overlay.open')) return;
+    sessionStorage.setItem('hf_update_tried', m[1]);
+    location.reload();
+  } catch (e) { /* sin conexión: se sigue con la versión actual */ }
+}
+
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
@@ -5115,7 +5132,7 @@ document.addEventListener('visibilitychange', () => {
   if (hiddenAt && Date.now() - hiddenAt > 30 * 60000 && currentScreen === 'home' && currentSession) {
     homeView = 'week'; viewDate = todayStr(); renderHome();
   }
-  if (document.visibilityState === 'visible') refreshWhoopOnResume();
+  if (document.visibilityState === 'visible') { refreshWhoopOnResume(); checkForUpdate(); }
 });
 window.addEventListener('pageshow', () => refreshWhoopOnResume());
 
@@ -5172,6 +5189,7 @@ async function init() {
 }
 
 init();
+checkForUpdate();
 </script>
 </body>
 </html>
