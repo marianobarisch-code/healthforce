@@ -500,7 +500,7 @@
   <div class="header"><h1>Ajustes</h1></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Conexiones</div>
   <div id="gcal-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.10.1</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.10</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -631,7 +631,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 const DAY_TEMPLATES = [
   { type_id: 'tiron', name: 'Upper A', short: 'Upper A', desc: 'Pecho sup · dorsal · hombro lateral · tríceps · abs', category: 'strength', weekday: 1, muscles: ['Pecho','Espalda','Hombros','Tríceps'] },
   { type_id: 'empuje', name: 'Upper B', short: 'Upper B', desc: 'Dominadas · remo · fondos · posterior · bíceps', category: 'strength', weekday: 3, muscles: ['Espalda','Pecho','Hombros','Bíceps'] },
-  { type_id: 'piernas', name: 'Lower', short: 'Lower', desc: 'Función · goblet ATG, peso muerto a una pierna, búlgara, curl, gemelo sentado, farmer', category: 'strength', weekday: 4, muscles: ['Piernas','Glúteos','Core'] },
+  { type_id: 'piernas', name: 'Lower', short: 'Lower', desc: 'Función y fuerza · búlgara, RDL, hip thrust · guardianes del sacro', category: 'strength', weekday: 4, muscles: ['Piernas','Glúteos','Core'] },
   { type_id: 'upper-c', name: 'Upper C', short: 'Upper C', desc: 'Hombros · brazos · abdomen — tu sábado', category: 'strength', weekday: 6, muscles: ['Hombros','Brazos','Core'] },
   { type_id: 'upper-a', name: 'Upper A', short: 'Upper A', desc: 'Empuje / horizontal', category: 'strength', weekday: null, legacy: true, muscles: ['Pecho','Espalda','Hombros','Brazos'] },
   { type_id: 'upper-b', name: 'Upper B', short: 'Upper B', desc: 'Tracción / vertical', category: 'strength', weekday: null, legacy: true, muscles: ['Espalda','Pecho','Hombros','Brazos'] },
@@ -695,8 +695,6 @@ const EXERCISES_BASE = [
   { id: 'overhead-ext-cable-uni', name: 'Overhead polea unilateral', primary: 'Tríceps', secondary: [] },
   { id: 'ab-crunch-machine', name: 'Crunch en máquina', primary: 'Core', secondary: [] },
   { id: 'goblet-squat', name: 'Goblet squat', primary: 'Piernas', secondary: ['Glúteos', 'Core'] },
-  { id: 'single-leg-rdl', name: 'Peso muerto a una pierna (mancuerna/KB)', primary: 'Piernas', secondary: ['Glúteos', 'Espalda'] },
-  { id: 'seated-calf-raise', name: 'Gemelos sentado (rodilla flexionada)', primary: 'Pantorrillas', secondary: ['Piernas'] },
   { id: 'bulgarian-split', name: 'Sentadilla búlgara', primary: 'Piernas', secondary: ['Glúteos'] },
   { id: 'leg-curl', name: 'Curl femoral', primary: 'Piernas', secondary: [] },
   { id: 'rdl', name: 'Peso muerto rumano', primary: 'Piernas', secondary: ['Espalda','Glúteos'] },
@@ -754,19 +752,23 @@ const DAY_EXERCISES = {
     { id: 'incline-db-curl', sets: 3, reps: '8-12', rir: 'RIR 2', rest: "1,5'", aprox: 0, ss_group: null, notes: 'Bíceps · banco 45-60°, brazos colgando ATRÁS del torso · bajar 3" a extensión completa · 8-10/mano',
       why: 'MÚSCULOS: bíceps (cabeza larga en estiramiento); braquial secundario. POR QUÉ ESTE: tu favorito y el curl mejor respaldado — el curl en posición ESTIRADA produce más crecimiento que en acortamiento (Pedrosa 2022, Maeo 2023). Sentado y apoyado vs barra de pie: sin balanceo, sin lumbar. Con dominadas + remo ya hay ~3 series indirectas; 3 directas acá cierran el objetivo semanal. POR QUÉ ÚLTIMO: el bíceps es sinergista de todos los tirones del día — gastarlo antes empeora dominadas y remo. ALTERNATIVAS: curl en polea baja de espaldas a la torre · curl alternado de pie.' }
   ],
-  piernas: [ // LOWER funcional — desde 2026-12-10. RIR 2 = RPE 3 en la escala 1-5.
-    { id: 'goblet-squat', name: 'Sentadilla goblet ATG', sets: 2, reps: '8', rir: 'RIR 2', rest: "2'", aprox: 1, ss_group: null, notes: 'ATG · 12 kg · bajada en 3 s, sin rebote · profundidad completa para fortalecer rodilla, tobillo y sóleo · si no llegás abajo con control, bajá a 10 kg',
-      why: 'MÚSCULOS: cuádriceps, glúteo y sóleo; rodilla y tobillo en rango largo. POR QUÉ ESTE: la sentadilla de este bloque es goblet ATG, no barra. La profundidad completa carga rodilla, tobillo y sóleo con la columna libre. POR QUÉ PRIMERO: el patrón más técnico va fresco. CUES: bajada en 3 s, sin rebote abajo. Si no llegás abajo con control, 10 kg. PROGRESIÓN: 2×8 a RPE 3. En la 2ª serie, un escalón más solo si la 1ª fue RPE 2 o menos. ALTERNATIVAS: ATG split squat · búlgara.' },
-    { id: 'single-leg-rdl', name: 'Peso muerto a una pierna (mancuerna/KB)', sets: 2, reps: '8 por lado', rir: 'RIR 2', rest: "1,5'", aprox: 1, ss_group: null, notes: '8-10 kg, una mancuerna · cadera cuadrada, espalda neutra, apoyo si hace falta',
-      why: 'MÚSCULOS: isquiotibiales y glúteo de la pierna de apoyo; erectores en isométrico. POR QUÉ ESTE: bisagra unilateral, una sola mancuerna o KB, para función y equilibrio sin la palanca de la barra. POR QUÉ SEGUNDO: la bisagra va con el tronco todavía fresco, después del goblet. CUES: cadera cuadrada, espalda neutra. Si hace falta, una mano en un rack o banco. PROGRESIÓN: arranque 8 kg (rango 8-10). Misma regla de la 2ª serie. ALTERNATIVAS: RDL bilateral · curl femoral.' },
-    { id: 'bulgarian-split', sets: 2, reps: '8 por lado', rir: 'RIR 2', rest: "1,5'", aprox: 1, ss_group: null, notes: '8 kg por mano · rodilla acompaña la punta del pie, torso levemente inclinado',
-      why: 'MÚSCULOS: cuádriceps; glúteo secundario. POR QUÉ ESTE: unilateral, con el torso apenas inclinado — no el torso recto de antes. La rodilla sigue la punta del pie. POR QUÉ TERCERO: ya hiciste el patrón bilateral y la bisagra; esto corrige lado a lado. CUES: rodilla acompaña la punta del pie, torso levemente inclinado. PROGRESIÓN: 8 kg por mano, RPE 3. ALTERNATIVAS: ATG split squat · prensa.' },
-    { id: 'leg-curl', name: 'Curl femoral en máquina', sets: 2, reps: '10', rir: 'RIR 2', rest: "1,5'", aprox: 0, ss_group: null, notes: 'En máquina · 10 kg · bajada lenta en 3 s',
-      why: 'MÚSCULOS: isquiotibiales en acortamiento. POR QUÉ ESTE: el peso muerto a una pierna cargó el isquio estirado; la máquina lo carga acortado, que es el gesto de frenar. CUES: bajada lenta en 3 s, cadera quieta. PROGRESIÓN: 10 kg, 2×10, RPE 3. ALTERNATIVAS: RDL a una pierna.' },
-    { id: 'seated-calf-raise', sets: 2, reps: '15', rir: 'RIR 2', rest: "1'", aprox: 0, ss_group: null, notes: 'Rodilla flexionada · peso corporal o disco más liviano · si el dedo del pie molesta, cortar',
-      why: 'MÚSCULOS: sóleo (rodilla flexionada). POR QUÉ ESTE: gemelo sentado, no el de prensa con rodilla estirada. El sóleo trabaja con la rodilla doblada. CUES: pausa arriba, bajada controlada. Si el dedo del pie molesta, se corta el ejercicio. PROGRESIÓN: peso corporal o el disco más liviano. ALTERNATIVAS: gemelo de pie solo si el dedo está bien.' },
-    { id: 'user-farmer-carry-1788784113597', sets: 3, reps: '30 m', rir: 'RIR 2', aprox: 0, ss_group: null, notes: '16-20 kg por mano · postura perfecta',
-      why: 'MÚSCULOS: core, trapecio y agarre, en la marcha. POR QUÉ ESTE: cierre de postura, no de hipertrofia. Carga al costado, columna alta, sin inclinarte. POR QUÉ ÚLTIMO: caminar cargado con la espalda ya fatigada se hace mal; va al final, corto. CUES: postura perfecta, pasos parejos, hombros lejos de las orejas. PROGRESIÓN: 16 kg por mano (rango 16-20), 3×30 m. ALTERNATIVAS: suitcase carry.' }
+  piernas: [ // LOWER — jueves (tope: 8 compuestas + accesorios en SS + cierre iso)
+    { id: 'bulgarian-split', sets: 2, reps: '8-10 por pierna', rir: 'RIR 2', rest: "2,5'", aprox: 1, ss_group: null, notes: 'Torso RECTO (bias cuádriceps) · ⇄ ATG split squat alternando semanas · 10-12/mano',
+      why: 'MÚSCULOS: cuádriceps; glúteo secundario; estabilidad de cadera. POR QUÉ ESTE: tu decisión, correcta: unilateral para corregir desbalances, torso recto para sesgar cuádriceps y no sobrecargar glúteo. La sentadilla con barra queda afuera hasta sentirte balanceado (candidata Etapa 2). Alternar con el ATG split squat (pie trasero en el piso, rodilla muy adelante, talón apoyado): el ATG carga el cuádriceps y la rodilla en rango largo — tu cuád es el músculo peor servido del programa. POR QUÉ PRIMERO: el ejercicio más técnico y de más equilibrio del día va fresco (el ejercicio que va antes rinde más — Simão 2012). CUES: pie delantero bien adelante, rodilla sin dolor manda la profundidad, bajada 3". ALTERNATIVAS: ATG split squat · prensa.' },
+    { id: 'rdl', sets: 2, reps: '8-10', rir: 'RIR 3', rest: "3'", aprox: 1, ss_group: null, notes: 'RDL con MANCUERNAS · técnica, no carga · la cadera va atrás · bajar hasta el isquio tirante · 12-14/mano · progresa solo con la regla del día siguiente',
+      why: 'MÚSCULOS: isquiotibiales en estiramiento; glúteo secundario; erectores en isométrico. POR QUÉ ESTE: la única bisagra de cadera cargada del programa — la habilidad que protege la espalda en la vida real. El isquio crece más trabajado estirado (RDL) que acortado (curl). Mancuernas en Fase 1: a los costados del cuerpo acortan la palanca sobre la lumbar (la barra tiene que rodear rodillas y tibias en piernas de 1,96), agarre neutro = menos trapecio. Tu resonancia lumbar está limpia y el pinchazo nunca ocurrió DURANTE un RDL: no hay motivo médico para excluirlo, sí para dosificarlo (2 series, RPE 2). POR QUÉ SEGUNDO: la bisagra con el tronco fresco — después de dos gestos de glúteo, el erector toma el relevo. ALTERNATIVAS: RDL con barra (Etapa 2) · curl femoral acostado si el sacro está cargado.' },
+    { id: 'hip-thrust', sets: 2, reps: '8-10', rir: 'RIR 2', rest: "3'", aprox: 2, ss_group: null, notes: 'Glúteo · 70 (dato fresco: 80×10 el 9/9) · pausa 2" arriba · mentón al pecho, cuello neutro · costillas abajo',
+      why: 'MÚSCULOS: glúteo mayor; isquios secundarios. POR QUÉ ESTE: el ejercicio de glúteo con mejor relación estímulo/fatiga para tu columna — espalda alta apoyada, carga por la cadera, tensión máxima con la cadera extendida. La cadena posterior fuerte es el guardián del sacro (glúteo débil → erectores compensan → tu síntoma). Máquina Technogym si existe (menos armado, más seguro para el cuello). 2 series y no 3: tres gestos de glúteo seguidos son lo que te "anula" — 2 series de calidad a 70 con pausa valen lo que 3 a 60. POR QUÉ TERCERO: baja demanda técnica y columna apoyada = tolera la fatiga sin degradarse. ALTERNATIVAS: hip thrust en máquina · puente de glúteo con barra en el piso.' },
+    { id: 'leg-press', sets: 2, reps: '10-12', rir: 'RIR 2-3', rest: "2,5'", aprox: 1, ss_group: null, notes: 'Cuádriceps · columna apoyada · sin despegar el sacro del respaldo abajo · calibrar',
+      why: 'MÚSCULOS: cuádriceps; glúteo secundario. POR QUÉ ESTE: completa las 4 series de cuádriceps que la búlgara no alcanza, con la espalda en el respaldo (cero carga axial, cero lumbar). POR QUÉ CUARTO: el ejercicio del día con menos demanda técnica y más tolerancia a la fatiga; primero solo tendría sentido si el objetivo fuera carga máxima — y vos definiste función. Costo: 1-2 reps por serie, irrelevante en Fase 1. ALTERNATIVAS: hack squat · búlgara (si la prensa está ocupada, 3 series).' },
+    { id: 'leg-curl', sets: 2, reps: '10-12', rir: 'RIR 2', rest: "1,5' entre rondas", aprox: 0, ss_group: 1, notes: 'SS1 · curl femoral ACOSTADO (no hay sentado) · cadera pegada al banco · retorno 3"',
+      why: 'MÚSCULOS: isquiotibiales en acortamiento. POR QUÉ ESTE: el RDL cargó el isquio estirado; esto lo carga acortado y es el ÚNICO gesto de flexión de rodilla del programa — el que protege al esprintar y en los frenos del pádel (la lesión #1 del isquio ocurre en la rodilla). Dato honesto: el curl SENTADO da algo más de hipertrofia (Maeo 2021), pero tu gym solo tiene acostado y cumple el rol. Columna apoyada, cero sacro. CUE: tobillos en flexión dorsal (dedos hacia vos) para sacar al gemelo. ALTERNATIVAS: curl femoral sentado si aparece · Nordic curl asistido (Etapa 2).' },
+    { id: 'copenhagen-plank', sets: 2, reps: '20-30 seg por lado', rir: 'isométrico', rest: "1,5' entre rondas", aprox: 0, ss_group: 1, notes: 'SS1 · Copenhagen con RODILLA apoyada hasta dominarla · ⇄ máquina de aductores según energía',
+      why: 'MÚSCULOS: aductores; oblicuos y glúteo medio del lado de abajo. POR QUÉ ESTE: el programa Copenhagen redujo las lesiones de ingle un 41% en deportistas de campo (Harøy 2019, BJSM) — la intervención preventiva con mejor evidencia para aductores, y el pádel es cambios de dirección y frenadas laterales. Entrena el aductor MIENTRAS la cadera estabiliza, como en una frenada. Contras: todo o nada, cansa; por eso la máquina de aductores es el shuffle legítimo en días de poca energía (no es trampa, es adherencia). Cadera arriba y en línea o pierde sentido. ALTERNATIVAS: máquina de aductores 2×12-15 · plancha lateral con abducción.' },
+    { id: 'calf-raise', sets: 2, reps: '8-10', rir: 'RIR 2 · pesado y LENTO', rest: "1' entre rondas", aprox: 0, ss_group: 2, notes: 'SS2 · gemelo en la PRENSA (talones fuera): bajada 3", pausa 1" en estiramiento, subida 2" · el dedo tiene veto',
+      why: 'MÚSCULOS: gastrocnemio (rodilla extendida) + tendón de Aquiles; sóleo secundario. POR QUÉ ESTE: no es un ejercicio estético — es un ejercicio de TENDÓN. El protocolo HSR (heavy slow resistance, Kongsgaard/Beyer 2015) tiene evidencia equivalente al excéntrico de Alfredson para salud tendinosa con mejor adherencia: carga alta, lento, rango completo. Seguro barato para volver a esprintar y jugar con 96 kg. En la PRENSA y no en Smith/hack: cero hombreras = cero trapecio/cuello (no hay máquina de gemelos exclusiva en tu gym). CUES: metatarsos en el borde, rodillas extendidas sin bloquear, empujar con el dedo gordo, nada de rebote abajo. ALTERNATIVAS: hack squat en el borde de la plataforma · Smith con escalón (última cargada) · unilateral con mancuerna.' },
+    { id: 'hyperextension', sets: 2, reps: '45-60 seg', rir: 'isométrica', rest: "1' entre rondas", aprox: 0, ss_group: 2, notes: 'SS2 cierre · cuerpo en línea recta (no hiperextendido), glúteos apretados, cuello neutro · sin carga',
+      why: 'MÚSCULOS: erectores espinales; glúteo e isquios en isométrico. POR QUÉ ESTE: es TU ejercicio — comprobado en vos (4/9 y 28/9) que alivia el sacro al día siguiente. Coherente con la hipótesis de sacro por compensación: erectores y glúteos con capacidad isométrica = menos demanda sobre la articulación; las isometrías largas tienen buena evidencia analgésica (Rio 2015 en tendón; consenso en lumbar). Cero movimiento bajo carga = cero riesgo al final de un día de piernas. PROGRESIÓN: 60" fáciles 2 semanas → 3×60"; no agregar peso en Fase 1. ALTERNATIVAS: bird-dog 2×10/lado lento · hip thrust isométrico arriba 2×30".' }
   ],
   'upper-c': [ // UPPER C — sábado (hombros · brazos · abdomen)
     { id: 'db-ohp', sets: 3, reps: '8-12', rir: 'RIR 3', rest: "3'", aprox: 2, ss_group: null, notes: 'CONDICIONADO · SENTADO con respaldo, agarre NEUTRO · 14-16/mano · hombros lejos de las orejas · STOP ante cualquier aviso de cuello · mostrárselo al médico',
@@ -883,9 +885,7 @@ const EXERCISE_EQUIPMENT = {
   'hanging-leg-raise': 'bodyweight', 'rear-delt-fly': 'machine', 'hyperextension': 'bodyweight',
   'chest-fly': 'machine', 'skull-crusher': 'barbell', 'calf-raise': 'machine', 'leg-press': 'machine',
   'chest-supported-high-row': 'machine', 'cable-fly-low-high': 'machine', 'overhead-ext-cable-uni': 'machine',
-  'ab-crunch-machine': 'machine', 'goblet-squat': 'dumbbells', 'atg-split-squat': 'dumbbells',
-  'single-leg-rdl': 'dumbbells', 'seated-calf-raise': 'machine',
-  'user-farmer-carry-1788784113597': 'dumbbells'
+  'ab-crunch-machine': 'machine', 'goblet-squat': 'dumbbells', 'atg-split-squat': 'dumbbells'
 };
 
 const INCREMENTS = { barbell: 5, dumbbells: 2, machine: 2.5, bodyweight: 2.5 };
@@ -952,14 +952,6 @@ const DAY_EXCEPTIONS = {
 };
 // Días forzados: la cola muestra esta sesión ese día (special days).
 const DAY_PLAN_FORCE = { '2026-11-21': ['upper-c'] };
-// Nota de día (calor, regla). Solo los type_id listados la muestran; el resto de los días no cambia.
-const DAY_NOTES = {
-  piernas: {
-    title: 'Calor y regla de carga',
-    body: `<div><b>Calor:</b> 5 min bici o cinta inclinada, sentadillas profundas sin peso, puentes de glúteo, cossack sin peso 6 por lado.</div>
-      <div style="margin-top:6px"><b>Regla:</b> subir un escalón en la 2ª serie solo si la 1ª fue RPE 2 o menos.</div>`
-  }
-};
 function dayPrescription(typeId, ds) { return DAY_EXCEPTIONS[ds + '|' + typeId] || DAY_EXERCISES[typeId] || []; }
 function getExerciseMeta(typeId, exId) {
   const exc = DAY_EXCEPTIONS[(currentDayDate || '') + '|' + typeId];
@@ -1860,11 +1852,7 @@ function renderDateBar() {
 function dayItems(ds) {
   const mk = (id, done) => { const t = DAY_TEMPLATES.find(tp => tp.type_id === id); return { type_id: id, name: t ? t.name : id, category: t ? t.category : '', done }; };
   const doneIds = [...new Set(workoutsForDate(ds).map(w => w.type_id))];
-  let planIds = getDayPlan(ds);
-  // Día pasado de esta semana sin nada cargado: mostrar lo que tocaba ese día del split.
-  if (!planIds.length && !doneIds.length && ds < todayStr() && mondayOf(ds) === mondayOf(todayStr())) {
-    planIds = templatesForWeekday(getWeekday(new Date(ds + 'T00:00:00'))).filter(t => t.category !== 'rest').map(t => t.type_id);
-  }
+  const planIds = ds < todayStr() ? [] : getDayPlan(ds); // pasado: solo lo que se hizo
   return [...doneIds.map(id => mk(id, true)), ...planIds.filter(id => !doneIds.includes(id)).map(id => mk(id, false))];
 }
 
@@ -1879,7 +1867,7 @@ function renderHomeWeek() {
     const all = dayItems(ds);
     const done = all.filter(a => a.done), pending = all.filter(a => !a.done);
     const shown = isPast && done.length ? done : all; // pasado: manda lo que se hizo
-    const name = shown.length ? shown.map(a => a.name).join(' + ') : (isPast && monday !== mondayOf(todayStr()) ? 'Sin registro' : 'Descanso');
+    const name = shown.length ? shown.map(a => a.name).join(' + ') : (isPast ? 'Sin entrenar' : 'Descanso');
     const status = !shown.length ? '' : (done.length && (isPast || !pending.length)) ? '✓ Hecho' : isPast ? 'No realizado' : isToday ? 'Pendiente' : '';
     const photo = workoutPhoto(shown.length ? shown[0].type_id : 'rest');
     html += `<button type="button" class="wk-card${isToday ? ' today' : ''}" onclick="pickDay('${ds}')">
@@ -2094,7 +2082,7 @@ function renderHome() {
 }
 
 function openToday() {
-  const head = queueHead();
+  const head = getDayPlan(todayStr())[0] || queueHead();
   if (head) { openDay(head, todayStr()); return; }
   const tpls = templatesForWeekday(getWeekday(new Date()));
   if (tpls.length) openDay(tpls[0].type_id, todayStr());
@@ -2195,12 +2183,10 @@ const EXERCISE_ALTERNATIVES = {
   'bulgarian-split': ['atg-split-squat', 'leg-press'],
   'atg-split-squat': ['bulgarian-split', 'goblet-squat'],
   'goblet-squat': ['bulgarian-split', 'atg-split-squat'],
-  'rdl': ['single-leg-rdl', 'leg-curl'],
-  'single-leg-rdl': ['rdl', 'leg-curl'],
+  'rdl': ['leg-curl'],
   'hip-thrust': ['rdl'],
   'leg-press': ['bulgarian-split', 'atg-split-squat'],
-  'leg-curl': ['single-leg-rdl', 'rdl'],
-  'seated-calf-raise': ['calf-raise'],
+  'leg-curl': ['rdl'],
   'copenhagen-plank': ['user-m-quina-adductor-1786553665627', 'side-plank'],
   'user-m-quina-adductor-1786553665627': ['copenhagen-plank'],
   'calf-raise': ['tibialis-raise'],
@@ -2253,33 +2239,20 @@ function rpeTarget(rir) {
   return lo === hi ? `RPE ${hi}` : `RPE ${lo}-${hi}`;
 }
 
-function freshStrengthDraft(typeId, dateStr, prescribed) {
-  const d = { type_id: typeId, date: dateStr, sets: {}, exercise_order: [] };
-  prescribed.forEach(p => {
-    d.exercise_order.push(p.id);
-    const suggestion = suggestNextSession(p.id, p.reps, dateStr);
-    const sugWeight = suggestion ? suggestion.weight : '';
-    d.sets[p.id] = Array.from({ length: p.sets }, (_, i) => ({
-      set_number: i + 1, weight: sugWeight, reps: '', rpe: ''
-    }));
-  });
-  return d;
-}
-function draftTouched(draft) {
-  return Object.values((draft && draft.sets) || {}).some(arr => (arr || []).some(s => (s.reps !== '' && s.reps != null) || (s.rpe !== '' && s.rpe != null)));
-}
-function samePrescription(draft, prescribed) {
-  const ids = prescribed.map(p => p.id);
-  const order = (draft && draft.exercise_order) || [];
-  return order.length === ids.length && order.every((id, i) => id === ids[i]);
-}
 function renderStrengthDay(typeId, dateStr) {
   const prescribed = dayPrescription(typeId, dateStr);
-  let draft = loadOrCreateDraft(typeId, dateStr, () => freshStrengthDraft(typeId, dateStr, prescribed));
-  // Borrador vacío del Lower anterior: no tapa la rutina nueva. Si ya hay reps o RPE, se respeta.
-  if (typeId === 'piernas' && !workoutForTypeAndDate(typeId, dateStr) && !samePrescription(draft, prescribed) && !draftTouched(draft)) {
-    draft = freshStrengthDraft(typeId, dateStr, prescribed);
-  }
+  const draft = loadOrCreateDraft(typeId, dateStr, () => {
+    const d = { type_id: typeId, date: dateStr, sets: {}, exercise_order: [] };
+    prescribed.forEach(p => {
+      d.exercise_order.push(p.id);
+      const suggestion = suggestNextSession(p.id, p.reps, dateStr);
+      const sugWeight = suggestion ? suggestion.weight : '';
+      d.sets[p.id] = Array.from({length: p.sets}, (_, i) => ({
+        set_number: i+1, weight: sugWeight, reps: '', rpe: ''
+      }));
+    });
+    return d;
+  });
   if (!draft.exercise_order) {
     draft.exercise_order = [];
     prescribed.forEach(p => { if (!draft.exercise_order.includes(p.id)) draft.exercise_order.push(p.id); });
@@ -2300,13 +2273,6 @@ function renderStrengthDay(typeId, dateStr) {
 
   const content = document.getElementById('day-content');
   let html = '';
-  const dayNote = DAY_NOTES[typeId];
-  if (dayNote) {
-    html += `<div style="background:var(--surface);border:1px solid var(--gold);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px">
-      <div style="font-weight:800;font-size:14px;margin-bottom:6px">${dayNote.title}</div>
-      <div style="color:var(--text-2);font-size:13px;line-height:1.55">${dayNote.body}</div>
-    </div>`;
-  }
   html += '<button class="add-exercise-btn" onclick="showPickExerciseModal()">+ Agregar ejercicio</button>';
   html += '<div class="exercise-list">';
 
@@ -2318,13 +2284,9 @@ function renderStrengthDay(typeId, dateStr) {
     const ssTag = meta && meta.ss_group ? `<span class="ss-tag">SS${meta.ss_group}</span>` : '';
     const isFirst = idx === 0;
     const isLast = idx === draft.exercise_order.length - 1;
-    const cue = (typeId === 'piernas' && meta)
-      ? `${meta.rest ? `<span>· ⏱ ${meta.rest}</span>` : ''}${meta.notes ? `<span class="note">${meta.notes}</span>` : ''}`
-      : '';
     const metaLine = meta
-      ? `${ssTag}<span>${meta.sets}×${meta.reps}</span>${rpeTarget(meta.rir) ? `<span>· ${rpeTarget(meta.rir)}</span>` : ''}${cue}`
+      ? `${ssTag}<span>${meta.sets}×${meta.reps}</span>${rpeTarget(meta.rir) ? `<span>· ${rpeTarget(meta.rir)}</span>` : ''}`
       : `<span class="badge">extra</span><span>${ex.primary || ''}</span>`;
-    const exName = (meta && meta.name) || ex.name;
     const whyHTML = meta && meta.why
       ? `<details style="margin:8px 0 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 11px"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--accent-2);list-style:none">🧠 ¿Por qué este ejercicio?</summary><div style="color:var(--text-2);font-size:12px;line-height:1.5;margin-top:7px">${meta.why.replace(/(MÚSCULOS|POR QUÉ ESTE[^:]*|POR QUÉ (PRIMERO|SEGUNDO|TERCERO|CUARTO|ACÁ|ÚLTIMO)|CUES?|PROGRESIÓN|ALTERNATIVAS|CONDICIÓN):/g, '<br><b style="color:var(--text)">$1:</b>').replace(/^<br>/, '')}</div></details>`
       : '';
@@ -2370,7 +2332,7 @@ function renderStrengthDay(typeId, dateStr) {
         <div class="exercise-header" onclick="toggleExercise('${exId}')">
           <div class="drag-handle" title="Arrastrar para reordenar" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></div>
           <div class="exercise-info">
-            <div class="exercise-name">${exName}</div>
+            <div class="exercise-name">${ex.name}</div>
             <div class="exercise-meta">${metaLine}</div>
           </div>
           <div class="exercise-check" aria-label="Completado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
@@ -3896,13 +3858,36 @@ function renderWhoopDashboard() {
 // que ya sincronizan con Supabase → web y celu ven la misma cola.
 // Rediseño oct-2026: Upper A → Motor → Upper B → Lower → Upper C. Viernes libre, domingo bonus.
 const WEEK_SEQUENCE = ['tiron', 'z2', 'empuje', 'piernas', 'upper-c'];
+// (10/12) La semana ya no es una fila fija: Upper A abre y después va lo más importante que falte.
+// El pádel (o natación/pasadas) cuenta como Motor. Lo que elegís a mano con "Cambiar" reserva esa
+// sesión y el resto de la semana se reacomoda solo.
+const QUEUE_PRIORITY = ['tiron', 'piernas', 'empuje', 'z2', 'upper-c'];
+const QUEUE_COVERS = { padel: 'z2', natacion: 'z2', sprints: 'z2' };
 const QUEUE_FREE_WEEKDAYS = new Set([5]); // viernes: la cola lo saltea (día libre por diseño)
 const QUEUE_START = '2026-07-27'; // lunes en que arrancó la cola (antes no hay avisos)
 function mondayOf(ds) { const d = new Date(ds + 'T00:00:00'); d.setDate(d.getDate() - (getWeekday(d) - 1)); return dateToISO(d); }
 function addDaysISO(ds, n) { const d = new Date(ds + 'T00:00:00'); d.setDate(d.getDate() + n); return dateToISO(d); }
 function weekLoggedTypes(monday) {
   const end = addDaysISO(monday, 6);
-  return new Set(loadWorkouts().filter(w => w.date >= monday && w.date <= end && w.type_id !== 'rest').map(w => w.type_id));
+  const done = new Set(loadWorkouts().filter(w => w.date >= monday && w.date <= end && w.type_id !== 'rest').map(w => w.type_id));
+  Object.entries(QUEUE_COVERS).forEach(([k, v]) => { if (done.has(k)) done.add(v); });
+  return done;
+}
+// ¿Hoy ya se hizo la sesión del día? (gym de la semana o algo que cuenta como Motor)
+function todayConsumed() { return workoutsForDate(todayStr()).some(w => WEEK_SEQUENCE.includes(w.type_id) || QUEUE_COVERS[w.type_id]); }
+function getPlanOverride(ds) {
+  const ov = localStorage.getItem(planKey(ds));
+  if (!ov) return null;
+  try { const a = JSON.parse(ov); return Array.isArray(a) ? a : null; } catch (e) { return null; }
+}
+// Sesiones que ya elegiste a mano para hoy o un día que viene: no se ofrecen en los otros días.
+function reservedTypes() {
+  const today = todayStr(), m = mondayOf(today), r = new Set();
+  for (let d = today; mondayOf(d) === m; d = addDaysISO(d, 1)) {
+    if (d === today && todayConsumed()) continue;
+    (getPlanOverride(d) || []).forEach(t => r.add(t));
+  }
+  return r;
 }
 function getSkipped(monday) { try { return JSON.parse(localStorage.getItem('hf_skipped_' + monday) || '[]'); } catch (e) { return []; } }
 function skipSession(typeId) {
@@ -3918,13 +3903,14 @@ function queuePending() {
   const m = mondayOf(todayStr());
   const done = weekLoggedTypes(m);
   const sk = new Set(getSkipped(m));
-  let pending = WEEK_SEQUENCE.filter(t => !done.has(t) && !sk.has(t));
-  // Regla 48h piernas ↔ sprints: si lo próximo chocaría con lo de ayer, un día barato pasa al frente
+  const res = reservedTypes();
+  let pending = QUEUE_PRIORITY.filter(t => !done.has(t) && !sk.has(t) && !res.has(t));
+  // Regla 48h: piernas no al día siguiente de pádel/pasadas → pasa al frente lo que siga
   queueGuardNote = '';
   const yest = new Set(loadWorkouts().filter(w => w.date === addDaysISO(todayStr(), -1)).map(w => w.type_id));
   const head = pending[0];
-  if ((head === 'sprints' && yest.has('piernas')) || (head === 'piernas' && (yest.has('sprints') || yest.has('padel')))) {
-    const ci = pending.findIndex(t => t === 'z2' || t === 'mobility');
+  if (head === 'piernas' && (yest.has('sprints') || yest.has('padel'))) {
+    const ci = pending.length > 1 ? 1 : -1;
     if (ci > 0) {
       const cheap = pending.splice(ci, 1)[0];
       pending.unshift(cheap);
@@ -3958,32 +3944,30 @@ function weekNoticeHTML() {
 // Plan del día: override por fecha (hf_plan_<fecha>) > cola (semana actual) > split por weekday
 function planKey(ds) { return 'hf_plan_' + ds; }
 function getDayPlan(ds) {
-  const ov = localStorage.getItem(planKey(ds));
-  if (ov) { try { const a = JSON.parse(ov); if (Array.isArray(a)) return a; } catch (e) {} }
+  const ov = getPlanOverride(ds);
+  if (ov) return ov;
   if (DAY_PLAN_FORCE[ds] && !workoutsForDate(ds).some(w => DAY_PLAN_FORCE[ds].includes(w.type_id))) return DAY_PLAN_FORCE[ds];
   const today = todayStr();
   if (mondayOf(ds) === mondayOf(today) && ds >= today) {
     const wdDs = getWeekday(new Date(ds + 'T00:00:00'));
     if (wdDs === 7) return [];
+    const consumed = todayConsumed();
+    if (ds === today && consumed) return [];
     const pending = queuePending();
-    // Un día con sesión de la cola ya hecha queda "consumido": lo pendiente arranca mañana.
-    const todayConsumed = workoutsForDate(today).some(w => WEEK_SEQUENCE.includes(w.type_id));
-    if (ds === today && todayConsumed) return [];
-    // Viernes libre por diseño — salvo que la semana venga atrasada (más pendientes que días de cola
-    // disponibles hasta el sábado): entonces el viernes se ofrece como día de recupero.
-    const isFreeDay = (w) => w === 7 || QUEUE_FREE_WEEKDAYS.has(w);
-    let avail = 0, x = today;
-    while (mondayOf(x) === mondayOf(today)) { const w = getWeekday(new Date(x + 'T00:00:00')); if (!isFreeDay(w) && !(x === today && todayConsumed)) avail++; x = addDaysISO(x, 1); }
-    const behind = pending.length > avail;
-    if (QUEUE_FREE_WEEKDAYS.has(wdDs) && !behind) return [];
-    // índice = cuántos días de cola hay entre hoy (si no está consumido) y ds
-    let idx = 0, d = today;
-    while (d < ds) {
+    // Días que reparte la app: de hoy al sábado, sin los que elegiste a mano ni hoy si ya entrenaste.
+    // Viernes libre por diseño, salvo que la semana venga atrasada.
+    const isAuto = (d, behind) => {
       const w = getWeekday(new Date(d + 'T00:00:00'));
-      const free = w === 7 || (QUEUE_FREE_WEEKDAYS.has(w) && !behind);
-      if (!free && !(d === today && todayConsumed)) idx++;
-      d = addDaysISO(d, 1);
-    }
+      if (w === 7 || (QUEUE_FREE_WEEKDAYS.has(w) && !behind)) return false;
+      if (d === today && consumed) return false;
+      return !getPlanOverride(d);
+    };
+    let avail = 0;
+    for (let x = today; mondayOf(x) === mondayOf(today); x = addDaysISO(x, 1)) if (isAuto(x, false)) avail++;
+    const behind = pending.length > avail;
+    if (!isAuto(ds, behind)) return [];
+    let idx = 0;
+    for (let d = today; d < ds; d = addDaysISO(d, 1)) if (isAuto(d, behind)) idx++;
     return pending[idx] ? [pending[idx]] : [];
   }
   if (ds < today) return []; // pasado: se muestra solo lo logueado (lo salteado lo cubre el aviso del lunes)
@@ -3996,7 +3980,7 @@ function setDayPlan(ds, typeIds) { localStorage.setItem(planKey(ds), JSON.string
 const QUEUE_EXPENSIVE = new Set(['tiron', 'piernas', 'empuje', 'upper-c', 'sprints', 'padel']);
 const KEY_LIFTS = [
   ['lat-pulldown', 'Jalón'], ['incline-db', 'Incl. mancuernas'], ['hip-thrust', 'Hip thrust'],
-  ['rdl', 'RDL'], ['single-leg-rdl', 'RDL una pierna'], ['pull-ups', 'Dominadas'], ['bulgarian-split', 'Búlgara'],
+  ['rdl', 'RDL'], ['pull-ups', 'Dominadas'], ['bulgarian-split', 'Búlgara'],
   ['bench-press', 'Banca'], ['incline-machine-press', 'Máq. inclinada']
 ];
 
@@ -4118,39 +4102,12 @@ const FASE1 = {
   start: '2026-11-16', weeks: 4, // la semana del 9/11 quedó en 2 sesiones (Upper A parcial + pádel)
   loads: { 'incline-db': 24, 'lat-pulldown': 57.5, 'lateral-raise-cable': 5, 'pec-deck': 15, 'overhead-ext-rope': 15, 'ab-crunch-machine': '',
     'pull-ups': '', 'technogym-row': 20, 'user-remo-incl-polea-1788781429587': 20, 'dips-chest': '', 'rear-delt-fly': '', 'cable-fly-low-high': 5, 'incline-db-curl': 8,
-    'bulgarian-split': 8, 'atg-split-squat': 8, 'rdl': 12, 'hip-thrust': 70, 'leg-press': '', 'leg-curl': 10, 'copenhagen-plank': 25, 'user-m-quina-adductor-1786553665627': 15, 'calf-raise': '', 'hyperextension': 50,
-    'goblet-squat': 12, 'single-leg-rdl': 8, 'seated-calf-raise': '', 'user-farmer-carry-1788784113597': 16,
+    'bulgarian-split': 10, 'atg-split-squat': 8, 'rdl': 12, 'hip-thrust': 70, 'leg-press': '', 'leg-curl': '', 'copenhagen-plank': 25, 'user-m-quina-adductor-1786553665627': 15, 'calf-raise': '', 'hyperextension': 50,
     'db-ohp': 14, 'chest-supported-high-row': 15, 'lateral-raise-db': 8, 'overhead-ext-cable-uni': '', 'hammer-curl': 10, 'tricep-pushdown': '', 'hanging-leg-raise': '', 'pallof-press': 10 }
 };
 function fase1Week() { return Math.max(1, Math.min(FASE1.weeks + 1, Math.floor((new Date(mondayOf(todayStr()) + 'T12:00:00') - new Date(mondayOf(FASE1.start) + 'T12:00:00')) / (7 * 86400000)) + 1)); }
-// Lower funcional (10/12/2026): estas cargas mandan hasta la primera sesión logueada
-// de cada ejercicio en o después de esa fecha. El histórico viejo sigue visible y no se toca.
-const LOWER_START = {
-  start: '2026-12-10',
-  loads: {
-    'goblet-squat': { kg: 12, label: '12 kg · si no llegás abajo con control, 10 kg' },
-    'single-leg-rdl': { kg: 8, label: '8-10 kg, una mancuerna' },
-    'bulgarian-split': { kg: 8, label: '8 kg por mano' },
-    'leg-curl': { kg: 10, label: '10 kg' },
-    'seated-calf-raise': { kg: '', label: 'peso corporal o el disco más liviano' },
-    'user-farmer-carry-1788784113597': { kg: 16, label: '16-20 kg por mano' }
-  }
-};
-function lowerStartSuggestion(exId, dateStr) {
-  const spec = LOWER_START.loads[exId];
-  if (!spec) return null;
-  const since = loadWorkouts().some(w => w.date >= LOWER_START.start && w.date < (dateStr || todayStr()) && w.sets && (w.sets[exId] || []).some(s => s.weight !== '' && s.weight != null && s.reps));
-  if (since) return null;
-  return {
-    weight: spec.kg, action: 'first',
-    note: `Arranque del Lower nuevo · ${spec.label} · RPE 3. En la 2ª serie, subí un escalón solo si la 1ª fue RPE 2 o menos.`,
-    last_weight: null, last_avg_rpe: null, last_date: null, last_sets: []
-  };
-}
 const _suggestRdl = suggestNextSession;
 suggestNextSession = function (exId, repsRange, dateStr) {
-  const lower = lowerStartSuggestion(exId, dateStr);
-  if (lower) return lower;
   if (exId in FASE1.loads) {
     const since = loadWorkouts().some(w => w.date >= FASE1.start && w.date < (dateStr || todayStr()) && w.sets && (w.sets[exId] || []).some(s => s.weight !== '' && s.weight != null && s.reps));
     if (!since) {
@@ -4343,7 +4300,7 @@ function weeklyCoachHTML() {
   const end = addDaysISO(m, 6);
   const wk = loadWorkouts().filter(w => w.date >= m && w.date <= end && w.type_id !== 'rest');
   if (!wk.length) return '';
-  const done = new Set(wk.map(w => w.type_id));
+  const done = weekLoggedTypes(m);
   const missed = WEEK_SEQUENCE.filter(t => !done.has(t)).map(id => (DAY_TEMPLATES.find(t => t.type_id === id) || {}).short || id);
   const lines = [];
   KEY_LIFTS.forEach(([id, name]) => {
@@ -4538,7 +4495,7 @@ function renderTodayActivities() {
       </div>
       <div style="color:var(--text-3);font-size:11px;margin-top:3px">Pasa a Fase 2 con ≥4 de 5 sesiones cada semana + 0 episodios. Semana 1 = adaptación (RPE 1-2). Viernes libre · domingo bonus.</div>
       <details style="margin-top:6px"><summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--accent-2);list-style:none">📡 Radar — para días bonus o si falta algo</summary>
-        <div style="color:var(--text-2);font-size:11px;line-height:1.5;margin-top:5px">· <b>Bonus del domingo:</b> trote suave en zona, pádel o natación — cuentan, no se exigen.<br>· <b>Si el sábado se acorta:</b> pushdown 3×12-15 el martes antes de la cinta.<br>· <b>Cuádriceps/rodilla:</b> el Lower arranca con sentadilla goblet ATG (12 kg, o 10 si no hay profundidad con control).<br>· <b>Glúteo medio:</b> monster walk con banda en el calor de piernas.<br>· <b>Fase 2:</b> Nordic curl, RDL con barra, prono ancho, sentadilla candidata, pasadas al menú del martes.</div>
+        <div style="color:var(--text-2);font-size:11px;line-height:1.5;margin-top:5px">· <b>Bonus del domingo:</b> trote suave en zona, pádel o natación — cuentan, no se exigen.<br>· <b>Si el sábado se acorta:</b> pushdown 3×12-15 el martes antes de la cinta.<br>· <b>Cuádriceps/rodilla:</b> ATG split squat (⇄ de la búlgara) o goblet squat liviana como aproximación.<br>· <b>Glúteo medio:</b> monster walk con banda en el calor de piernas.<br>· <b>Fase 2:</b> Nordic curl, RDL con barra, prono ancho, sentadilla candidata, pasadas al menú del martes.</div>
       </details>
     </div>` : '';
   el.innerHTML = `<div style="margin-bottom:16px">
