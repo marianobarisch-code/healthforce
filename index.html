@@ -553,7 +553,7 @@
   <div class="header"><h1>Ajustes</h1></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Conexiones</div>
   <div id="gcal-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.11.2</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.11.3</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -4256,6 +4256,7 @@ suggestNextSession = function (exId, repsRange, dateStr) {
 // la pantalla o cerrar la app). Estado por día en hf_session_<tipo>_<fecha>.
 const SESSION_MOBILITY_MIN = 10;
 const SESSION_REST = { heavy: 150, light: 90 };
+const SESSION_WARN_SEC = 15; // aviso: faltan 15" para arrancar a trabajar
 let sessTimerId = null, sessViewKey = '';
 function sessKey() { return 'hf_session_' + currentDayTypeId + '_' + currentDayDate; }
 function sessState() { try { return JSON.parse(localStorage.getItem(sessKey()) || 'null'); } catch (e) { return null; } }
@@ -4282,6 +4283,51 @@ function sessNext(st) {
     }
   }
   return null;
+}
+// Horario planificado desde el INICIO: 10' de movilidad y después cada serie con su descanso.
+// Devuelve el segundo en que debería arrancar cada serie (por ejercicio/ronda) y el total.
+function sessSchedule(st) {
+  const plan = pacePlan(), skip = new Set((st && st.skipped) || []);
+  const at = {}; let t = SESSION_MOBILITY_MIN * 60;
+  const items = [];
+  plan.forEach(b => {
+    const ids = b.ids.filter(id => !skip.has(id)); if (!ids.length) return;
+    const rounds = Math.max(0, ...ids.map(id => (currentDraft.sets[id] || []).length));
+    const aprox = ids.length === 1 ? (sessMeta(ids[0]).aprox || 0) : 0;
+    items.push({ type: 'aprox', d: aprox * PACE.aproxDur * 60 });
+    for (let r = 0; r < rounds; r++) {
+      ids.forEach(id => { if ((currentDraft.sets[id] || [])[r]) items.push({ type: 'set', id, r, d: paceSetDur(id, sessMeta(id)) * 60 }); });
+      items.push({ type: 'rest', d: sessRestFor(b) });
+    }
+  });
+  while (items.length && items[items.length - 1].type !== 'set') items.pop(); // sin descanso después de la última serie
+  items.forEach(it => { if (it.type === 'set') { at[it.id] = at[it.id] || []; at[it.id][it.r] = t; } t += it.d; });
+  return { at, total: t };
+}
+// ¿En horario? Compara cuándo arranca (o arrancó) la próxima serie contra el plan.
+function sessPaceStatus(st, nx, clock) {
+  const sch = sessSchedule(st);
+  const startAt = st.start;
+  let projected, planned;
+  if (st.phase === 'mobility') { projected = (st.mobEnd - startAt) / 1000; planned = SESSION_MOBILITY_MIN * 60; }
+  else if (st.phase === 'work' && nx) {
+    planned = (sch.at[nx.exId] || [])[nx.r];
+    projected = st.restEnd ? (st.restEnd - startAt) / 1000 : (clock - startAt) / 1000;
+  } else { const real = ((st.end || clock) - startAt) / 1000; return { done: true, real, total: sch.total, delta: real - sch.total }; }
+  if (planned == null) planned = projected;
+  const delta = projected - planned;
+  return { delta, total: sch.total, endAt: startAt + (sch.total + delta) * 1000 };
+}
+function sessPaceText(ps) {
+  const mins = Math.round(Math.abs(ps.delta) / 60);
+  const hhmm = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (ps.done) return { txt: `Terminaste en ${Math.round(ps.real / 60)}' · plan ${Math.round(ps.total / 60)}'`, col: ps.delta > 240 ? 'var(--gold)' : 'var(--success)' };
+  let txt, col;
+  if (ps.delta > 240) { txt = `🔴 Atrasado ${mins}'`; col = 'var(--danger)'; }
+  else if (ps.delta > 60) { txt = `🟡 Atrasado ${mins}'`; col = 'var(--gold)'; }
+  else if (ps.delta < -60) { txt = `🟢 Adelantado ${mins}'`; col = 'var(--success)'; }
+  else { txt = '🟢 En tiempo'; col = 'var(--success)'; }
+  return { txt: `${txt} · plan ${Math.round(ps.total / 60)}' · fin ~${hhmm(ps.endAt)}`, col };
 }
 function sessCounts(st) {
   const skip = new Set((st && st.skipped) || []); let total = 0, done = 0;
@@ -4395,11 +4441,11 @@ function sessTick() {
     const now = Date.now(); let ch = false;
     if (st.phase === 'mobility') {
       const left = (st.mobEnd - now) / 1000;
-      if (left <= 10 && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
+      if (left <= SESSION_WARN_SEC && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
       if (left <= 0) { st.phase = 'work'; st.beep10 = false; sessBeepGo(); ch = true; }
     } else if (st.phase === 'work' && st.restEnd) {
       const left = (st.restEnd - now) / 1000;
-      if (left <= 10 && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
+      if (left <= SESSION_WARN_SEC && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
       if (left <= 0) { st.restEnd = null; st.beep10 = false; sessBeepGo(); ch = true; }
     }
     if (ch) sessSave(st);
@@ -4425,7 +4471,7 @@ function sessTogglePause() {
   } else st.pausedAt = Date.now();
   sessSave(st); sessRender(true);
 }
-function sessAddRest(sec) { const st = sessState(); if (!st || !st.restEnd) return; st.restEnd += sec * 1000; st.restTotal = (st.restTotal || 90) + sec; if ((st.restEnd - Date.now()) / 1000 > 10) st.beep10 = false; sessSave(st); sessRender(true); }
+function sessAddRest(sec) { const st = sessState(); if (!st || !st.restEnd) return; st.restEnd += sec * 1000; st.restTotal = (st.restTotal || 90) + sec; if ((st.restEnd - Date.now()) / 1000 > SESSION_WARN_SEC) st.beep10 = false; sessSave(st); sessRender(true); }
 function sessSkipRest() { const st = sessState(); if (!st) return; st.restEnd = null; st.beep10 = false; sessSave(st); sessRender(true); }
 function sessSkipExercise() {
   const st = sessState(); const nx = st && sessNext(st); if (!nx) return;
@@ -4495,24 +4541,27 @@ function sessRender(force) {
   if (resting) { left = (st.restEnd - clock) / 1000; tot = st.restTotal || 90; }
   if (!force && key === sessViewKey) {
     const e = document.getElementById('sess-elapsed'); if (e) e.textContent = sessFmt(elapsed);
-    const n = document.getElementById('sess-count'); if (n && left != null) { n.textContent = sessFmt(left); n.classList.toggle('warn', left <= 10); }
+    const n = document.getElementById('sess-count'); if (n && left != null) { n.textContent = sessFmt(left); n.classList.toggle('warn', left <= SESSION_WARN_SEC); }
     const bar = document.getElementById('sess-cbar'); if (bar && left != null) bar.style.width = Math.max(0, Math.min(100, 100 * left / tot)) + '%';
+    const pe = document.getElementById('sess-pace'); if (pe && st) { const pt = sessPaceText(sessPaceStatus(st, nx, clock)); pe.textContent = pt.txt; pe.style.color = pt.col; }
     return;
   }
   sessViewKey = key;
   if (!st) {
-    const plan = pacePlan(), work = plan.length ? plan[plan.length - 1].end : 0;
+    const work = sessSchedule(null).total / 60 - SESSION_MOBILITY_MIN; // mismo plan que mide "en tiempo / atrasado"
     el.innerHTML = `<div class="sx-card" style="text-align:center">
         <div style="font-size:13px;color:var(--text-3);font-weight:700;text-transform:uppercase;letter-spacing:.4px">Entrenamiento de hoy</div>
         <div style="font-size:15px;color:var(--text-2);margin:6px 0 16px">${SESSION_MOBILITY_MIN}' de movilidad + ~${Math.round(work)}' de trabajo · ${c.total} series</div>
         <button class="sx-big" onclick="sessStart()">▶ Iniciar entrenamiento</button>
-        <div style="color:var(--text-3);font-size:12px;margin-top:10px">Subí el volumen y sacá el modo silencio: suena a los 10" de terminar cada descanso.</div>
+        <div style="color:var(--text-3);font-size:12px;margin-top:10px">Subí el volumen y sacá el modo silencio: suena 15" antes de cada serie.</div>
       </div><div class="sx-list">${sessBlocksHTML(null, null)}</div>`;
     return;
   }
   const paused = !!st.pausedAt;
+  const pt = sessPaceText(sessPaceStatus(st, nx, clock));
   const head = `<div class="sx-head">
-      <div><div class="sx-el" id="sess-elapsed">${sessFmt(elapsed)}</div><div class="sx-sub">${c.done} de ${c.total} series</div></div>
+      <div style="min-width:0"><div class="sx-el" id="sess-elapsed">${sessFmt(elapsed)}</div><div class="sx-sub">${c.done} de ${c.total} series</div>
+        <div id="sess-pace" style="font-size:13px;font-weight:700;color:${pt.col};margin-top:2px">${pt.txt}</div></div>
       ${st.phase !== 'done' ? `<button class="sx-pause${paused ? ' on' : ''}" onclick="sessTogglePause()">${paused ? '▶ Seguir' : '⏸ Pausa'}</button>` : ''}
     </div><div class="sx-prog"><div style="width:${c.total ? 100 * c.done / c.total : 0}%"></div></div>`;
   let main = '';
