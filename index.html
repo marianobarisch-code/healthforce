@@ -111,6 +111,59 @@
     .wk-card.today .wk-name { font-size: 20px; font-weight: 800; text-shadow: 0 1px 5px rgba(0,0,0,.6); }
     .wk-card.today .wk-status { background: var(--gold); color: #0a0a0a; border-radius: 999px; padding: 5px 11px; }
     .wk-card.today .wk-status.done { background: var(--success); color: #fff; }
+    .wk-card.done { color: #fff; }
+    .wk-card.done img { filter: none; opacity: .9; }
+    .wk-card.done .wk-shade { background: linear-gradient(to right, rgba(10,10,10,.72), rgba(10,10,10,.12)); }
+    .wk-status.done { background: var(--success); color: #fff; border-radius: 999px; padding: 4px 10px; }
+    /* Modo entrenamiento (11/12) */
+    .day-tabs { display: flex; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+    .day-tabs button { flex: 1; background: none; border: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 700; padding: 8px; border-radius: 8px; cursor: pointer; }
+    .day-tabs button.active { background: var(--accent); color: #0a0a0a; }
+    .day-panes { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; align-items: flex-start; }
+    .day-panes::-webkit-scrollbar { display: none; }
+    .day-pane { flex: 0 0 100%; min-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+    .day-pane.collapsed { max-height: 70vh; overflow: hidden; }
+    #screen-day.sx-mode #day-hero, #screen-day.sx-mode .day-type-switcher { display: none; }
+    .pv-row { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 11px 12px; margin-bottom: 8px; }
+    .pv-row.removed { opacity: .35; }
+    .pv-row.removed .pv-name { text-decoration: line-through; }
+    .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pv-name { font-weight: 800; font-size: 15px; }
+    .pv-del { background: none; border: none; color: var(--text-3); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+    .pv-sub { color: var(--text-3); font-size: 12px; margin: 2px 0 8px; }
+    .pv-inputs, .sx-inputs { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; }
+    .sx-inputs { grid-template-columns: repeat(3, 1fr); }
+    .pv-inputs label, .sx-inputs label { display: flex; flex-direction: column; gap: 4px; color: var(--text-3); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+    .pv-inputs input, .sx-inputs input, .sx-inputs select { width: 100%; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font: inherit; font-size: 16px; font-weight: 700; padding: 9px 10px; }
+    .sx-inputs input, .sx-inputs select { font-size: 20px; padding: 12px 10px; text-align: center; }
+    .sx-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .sx-el { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .sx-sub { color: var(--text-2); font-size: 13px; }
+    .sx-pause { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font: inherit; font-weight: 800; font-size: 14px; border-radius: 999px; padding: 10px 16px; cursor: pointer; }
+    .sx-pause.on { background: var(--gold); color: #0a0a0a; border-color: var(--gold); }
+    .sx-prog, .sx-cbar { height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+    .sx-prog div { height: 100%; background: var(--success); transition: width .3s; }
+    .sx-cbar div { height: 100%; background: var(--accent); transition: width .5s linear; }
+    .sx-card { background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+    .sx-kicker { color: var(--accent); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+    .sx-ex { font-size: 24px; font-weight: 800; line-height: 1.15; margin-bottom: 4px; }
+    .sx-count { font-size: 64px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0 10px; }
+    .sx-count.warn { color: var(--gold); }
+    .sx-big { width: 100%; background: var(--accent); color: #0a0a0a; border: none; border-radius: 14px; font: inherit; font-size: 18px; font-weight: 800; padding: 16px; margin-top: 14px; cursor: pointer; }
+    .sx-btn2 { flex: 1; width: 100%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; border-radius: 12px; padding: 12px; cursor: pointer; }
+    .sx-link { background: none; border: none; color: var(--text-3); font: inherit; font-size: 13px; font-weight: 600; padding: 10px 0 0; cursor: pointer; width: 100%; }
+    .sx-next { color: var(--text-2); font-size: 14px; line-height: 1.45; }
+    .sx-list { display: flex; flex-direction: column; gap: 6px; }
+    .sx-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; }
+    .sx-block.cur { border-color: var(--accent); }
+    .sx-line + .sx-line { margin-top: 6px; }
+    .sx-line.skip { opacity: .4; }
+    .sx-ln { font-size: 14px; font-weight: 700; }
+    .sx-dots { display: flex; gap: 5px; margin-top: 4px; }
+    .sx-dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--border); }
+    .sx-dot.ok { background: var(--success); border-color: var(--success); }
+    .sx-dot.cur { border-color: var(--accent); }
+    .sx-log { color: var(--text-3); font-size: 12px; margin-top: 3px; }
 
     /* Log Training hero card */
     .log-training-hero { width: 100%; background: var(--accent); color: #000; border-radius: var(--radius-lg); padding: 22px; display: flex; align-items: center; gap: 16px; margin-bottom: 18px; transition: transform 0.1s; text-align: left; }
@@ -500,7 +553,7 @@
   <div class="header"><h1>Ajustes</h1></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Conexiones</div>
   <div id="gcal-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.11.1</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.11.2</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -513,7 +566,7 @@
   <button class="nav-btn" data-screen="progress" title="Progreso">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="20" x2="5" y2="13"/><line x1="11" y1="20" x2="11" y2="7"/><line x1="17" y1="20" x2="17" y2="10"/><polyline points="4 6 10 3 16 6 21 3"/></svg>
   </button>
-  <button class="nav-btn" data-screen="nutrition" title="Nutrición">
+  <button class="nav-btn" data-screen="nutrition" title="Nutrición" style="display:none">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="14" r="7"/><path d="M12 7c0-2 1-4 4-4"/></svg>
   </button>
 </nav>
@@ -1429,7 +1482,8 @@ async function pushWorkoutToServer(localWorkout) {
     await sb.from('workouts').delete().eq('id', localWorkout.server_id);
   }
   const { data: w, error: wErr } = await sb.from('workouts').insert({
-    type_id: localWorkout.type_id, date: localWorkout.date, notes: localWorkout.notes || null
+    type_id: localWorkout.type_id, date: localWorkout.date, notes: localWorkout.notes || null,
+    duration_minutes: localWorkout.duration_minutes ? Math.round(Number(localWorkout.duration_minutes)) : null
   }).select().single();
   if (wErr) throw wErr;
 
@@ -1479,6 +1533,7 @@ async function pushWorkoutToServer(localWorkout) {
 // =============== UI ===============
 function showScreen(name) {
   if (name !== 'day' && typeof paceHide === 'function') paceHide();
+  if (name !== 'day' && typeof sessUnmount === 'function') { sessUnmount(); const sd = document.getElementById('screen-day'); if (sd) sd.classList.remove('sx-mode'); }
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + name).classList.add('active');
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -1881,7 +1936,7 @@ function renderHomeWeek() {
     const name = shown.length ? shown.map(a => a.name).join(' + ') : (isPast ? 'Sin entrenar' : 'Descanso');
     const status = !shown.length ? '' : (done.length && (isPast || !pending.length)) ? '✓ Hecho' : isPast ? 'No realizado' : isToday ? 'Pendiente' : '';
     const photo = workoutPhoto(shown.length ? shown[0].type_id : 'rest');
-    html += `<button type="button" class="wk-card${isToday ? ' today' : ''}" onclick="pickDay('${ds}')">
+    html += `<button type="button" class="wk-card${isToday ? ' today' : ''}${status === '✓ Hecho' ? ' done' : ''}" onclick="pickDay('${ds}')">
       <img src="${photo}" alt="">
       <span class="wk-shade"></span>
       <span class="wk-date"><b>${dayShortName(i + 1).replace('MIE', 'MIÉ').replace('SAB', 'SÁB')}</b><span>${+ds.slice(8)}</span></span>
@@ -1935,14 +1990,11 @@ function renderHome() {
   if (_w) _w.style.display = homeView === 'week' ? '' : 'none';
   if (_h) _h.style.display = homeView === 'historico' ? '' : 'none';
   if (homeView === 'day') {
-    renderReviewBanner();
     renderWhoopDashboard();
     renderTodayActivities();
+    // 11/12: fuera "Tenés X por revisar" y el registro de peso/pasos/comidas (vuelve más adelante)
     const dayExtras = ['nutrition-summary', 'steps-card', 'weight-card', 'quicklog-row', 'review-banner'];
-    dayExtras.forEach(id => { const x = document.getElementById(id); if (x) x.style.display = viewDate > todayStr() ? 'none' : ''; });
-    renderStepsCard();
-    renderWeightCard();
-    renderNutritionSummary();
+    dayExtras.forEach(id => { const x = document.getElementById(id); if (x) x.style.display = 'none'; });
   } else if (homeView === 'week') {
     renderHomeWeek();
   } else if (homeView === 'historico') {
@@ -2274,11 +2326,11 @@ function samePrescription(draft, prescribed) {
   const order = (draft && draft.exercise_order) || [];
   return order.length === ids.length && order.every((id, i) => id === ids[i]);
 }
-function renderStrengthDay(typeId, dateStr) {
+function prepareStrengthDraft(typeId, dateStr) {
   const prescribed = dayPrescription(typeId, dateStr);
   let draft = loadOrCreateDraft(typeId, dateStr, () => freshStrengthDraft(typeId, dateStr, prescribed));
   // Borrador vacío de una rutina que cambió (Lower 10/12, Upper B y Upper C 11/12): no tapa la nueva. Si ya hay reps o RPE, se respeta.
-  if ((typeId === 'piernas' || typeId === 'empuje' || typeId === 'upper-c') && !workoutForTypeAndDate(typeId, dateStr) && !samePrescription(draft, prescribed) && !draftTouched(draft)) {
+  if ((typeId === 'piernas' || typeId === 'empuje' || typeId === 'upper-c') && !workoutForTypeAndDate(typeId, dateStr) && !draft.confirmed && !samePrescription(draft, prescribed) && !draftTouched(draft)) {
     draft = freshStrengthDraft(typeId, dateStr, prescribed);
   }
   if (!draft.exercise_order) {
@@ -2296,8 +2348,12 @@ function renderStrengthDay(typeId, dateStr) {
       draft.sets[exId] = Array.from({length: expectedSets}, (_, i) => ({ set_number: i+1, weight: sugWeight, reps: '', rpe: '' }));
     }
   });
-  currentDraft = draft;
   if (dateStr <= todayStr()) saveDraft(typeId, dateStr, draft); // mirar un día futuro no congela los pesos sugeridos
+  return draft;
+}
+function renderStrengthDay(typeId, dateStr) {
+  const draft = prepareStrengthDraft(typeId, dateStr);
+  currentDraft = draft;
 
   const content = document.getElementById('day-content');
   let html = '';
@@ -2323,7 +2379,7 @@ function renderStrengthDay(typeId, dateStr) {
       ? `${meta.rest ? `<span>· ⏱ ${meta.rest}</span>` : ''}${meta.notes ? `<span class="note">${meta.notes}</span>` : ''}`
       : '';
     const metaLine = meta
-      ? `${ssTag}<span>${meta.sets}×${meta.reps}</span>${rpeTarget(meta.rir) ? `<span>· ${rpeTarget(meta.rir)}</span>` : ''}${cue}`
+      ? `${ssTag}<span>${meta.sets}×${(draft.target_reps || {})[exId] || meta.reps}</span>${rpeTarget(meta.rir) ? `<span>· ${rpeTarget(meta.rir)}</span>` : ''}${cue}`
       : `<span class="badge">extra</span><span>${ex.primary || ''}</span>`;
     const exName = (meta && meta.name) || ex.name;
     const whyHTML = meta && meta.why
@@ -2399,9 +2455,12 @@ function renderStrengthDay(typeId, dateStr) {
   const hasExisting = !!workoutForTypeAndDate(typeId, dateStr);
   html += `<button class="btn" onclick="finishWorkout()">Finalizar entrenamiento</button>`;
   if (hasExisting) html += `<button class="btn btn-danger" onclick="deleteWorkout()">Eliminar entrenamiento</button>`;
-  content.innerHTML = html;
-  paceMount();
+  document.getElementById('screen-day').classList.remove('sx-mode');
+  content.innerHTML = dateStr <= todayStr() ? dayPaneWrap(html) : html; // hoy/pasado: Rutina ⇄ Entrenar
+  paceHide(); // el Ritmo de sesión flotante lo reemplaza el modo Entrenar
+  if (dateStr <= todayStr()) sessMount();
   const firstCard = content.querySelector('.exercise-card');
+  dayPaneIdx = 0;
   if (firstCard) firstCard.classList.add('expanded');
   initExerciseSortable();
   draft.exercise_order.forEach(updateExerciseCompletion);
@@ -2867,6 +2926,11 @@ function updateCardio(field, val) {
 async function finishWorkout() {
   if (!currentDraft) return;
   if (typeof paceStop === 'function') paceStop(true);
+  if (STRENGTH_TYPES.has(currentDraft.type_id)) {
+    const _st = sessState();
+    if (_st && !currentDraft.duration_minutes) currentDraft.duration_minutes = Math.max(1, Math.round(((_st.end || Date.now()) - _st.start) / 60000));
+    sessSave(null); sessUnmount(); tmrKeepAwake(false);
+  }
   // Z2: compute total duration from min+sec, and store distance
   if (currentDraft.type_id === 'z2' && (currentDraft.duration_min || currentDraft.duration_sec)) {
     const min = parseFloat(currentDraft.duration_min) || 0;
@@ -4184,6 +4248,307 @@ suggestNextSession = function (exId, repsRange, dateStr) {
   return _suggestRdl(exId, repsRange, dateStr);
 };
 
+// ═══ MODO ENTRENAMIENTO (pedido 11/12) ═══
+// Log training → ventana para confirmar/modificar el día → pantalla partida en dos (swipe):
+// izquierda la rutina (carga manual de siempre), derecha "Entrenar": 10' de movilidad y después
+// serie por serie, con descansos automáticos (2,5' pesados · 1,5' superseries/simples),
+// beep a los 10" del final, pausa y progreso en vivo. Todo por timestamps (sobrevive a bloquear
+// la pantalla o cerrar la app). Estado por día en hf_session_<tipo>_<fecha>.
+const SESSION_MOBILITY_MIN = 10;
+const SESSION_REST = { heavy: 150, light: 90 };
+let sessTimerId = null, sessViewKey = '';
+function sessKey() { return 'hf_session_' + currentDayTypeId + '_' + currentDayDate; }
+function sessState() { try { return JSON.parse(localStorage.getItem(sessKey()) || 'null'); } catch (e) { return null; } }
+function sessSave(st) { if (st) localStorage.setItem(sessKey(), JSON.stringify(st)); else localStorage.removeItem(sessKey()); }
+function sessMeta(exId) { return getExerciseMeta(currentDayTypeId, exId) || getExerciseMeta(currentDayTypeId, ((currentDraft && currentDraft.swap_origin) || {})[exId]) || {}; }
+function sessSetDone(s) { return !!s && (s.done === true || (s.reps !== '' && s.reps != null)); }
+function sessExName(id) { const m = sessMeta(id); return m.name || (findExercise(id) || { name: id }).name; }
+function sessTarget(id) { const m = sessMeta(id); return { reps: ((currentDraft.target_reps || {})[id]) || m.reps || '', rpe: rpeTarget(m.rir) || '' }; }
+function sessRestFor(block) {
+  if (block.ss) return SESSION_REST.light;
+  return paceRestMin(sessMeta(block.ids[0])) >= 2 ? SESSION_REST.heavy : SESSION_REST.light;
+}
+function sessFmt(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+// Próxima serie: bloque por bloque; en superserie alterna A → B por ronda.
+function sessNext(st) {
+  const plan = pacePlan();
+  const skip = new Set((st && st.skipped) || []);
+  for (let b = 0; b < plan.length; b++) {
+    const ids = plan[b].ids.filter(id => !skip.has(id));
+    const rounds = Math.max(0, ...ids.map(id => (currentDraft.sets[id] || []).length));
+    for (let r = 0; r < rounds; r++) for (const id of ids) {
+      const s = (currentDraft.sets[id] || [])[r];
+      if (s && !sessSetDone(s)) return { b, blk: plan[b], r, exId: id, n: (currentDraft.sets[id] || []).length };
+    }
+  }
+  return null;
+}
+function sessCounts(st) {
+  const skip = new Set((st && st.skipped) || []); let total = 0, done = 0;
+  (currentDraft.exercise_order || []).forEach(id => { if (skip.has(id)) return; (currentDraft.sets[id] || []).forEach(s => { total++; if (sessSetDone(s)) done++; }); });
+  return { total, done };
+}
+function sessBeep10() { tmrBeep(880, 150); setTimeout(() => tmrBeep(880, 150), 300); tmrVibrate([150, 100, 150]); }
+function sessBeepGo() { tmrBeep(1320, 450); tmrVibrate([400]); }
+
+// ── Paso 1: ventana para confirmar / modificar ──
+function openSessionPreview(typeId, ds) {
+  const tpl = DAY_TEMPLATES.find(t => t.type_id === typeId);
+  if (!tpl || tpl.category !== 'strength' || ds > todayStr()) { openDay(typeId, ds); return; }
+  currentDayTypeId = typeId; currentDayDate = ds;
+  currentDraft = prepareStrengthDraft(typeId, ds);
+  if (sessState() || workoutForTypeAndDate(typeId, ds)) { openDay(typeId, ds); return; } // ya empezado o hecho
+  let ov = document.getElementById('session-preview');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'session-preview'; ov.className = 'modal-overlay'; document.body.appendChild(ov); }
+  const rows = currentDraft.exercise_order.map(id => {
+    const m = sessMeta(id), sets = currentDraft.sets[id] || [];
+    const w = sets.length ? (sets[0].weight ?? '') : '';
+    const sug = suggestNextSession(id, m.reps || '', ds);
+    const arrow = sug ? ({ up: '<span style="color:var(--success)">↑ subir</span>', down: '<span style="color:var(--gold)">↓ bajar</span>', maintain: '<span style="color:var(--accent-2)">= mantener</span>', first: '<span>★ base</span>' }[sug.action] || '') : '';
+    const ss = m.ss_group ? `<span class="ss-tag">SS${m.ss_group}</span> ` : '';
+    return `<div class="pv-row" data-ex="${id}">
+      <div class="pv-head"><div class="pv-name">${ss}${sessExName(id)}</div><button class="pv-del" onclick="this.closest('.pv-row').classList.toggle('removed')" title="Quitar / volver a poner">×</button></div>
+      <div class="pv-sub">${[sessTarget(id).rpe, m.rest ? '⏱ ' + m.rest : '', arrow].filter(Boolean).join(' · ')}</div>
+      <div class="pv-inputs">
+        <label>Series<input class="pv-sets" type="number" inputmode="numeric" min="1" value="${sets.length || m.sets || 1}"></label>
+        <label>Reps<input class="pv-reps" type="text" value="${sessTarget(id).reps}"></label>
+        <label>${loadUnit(id)}<input class="pv-kg" type="number" inputmode="decimal" step="0.5" value="${w}"></label>
+      </div>
+    </div>`;
+  }).join('');
+  ov.innerHTML = `<div class="modal" style="padding:20px 18px 24px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:4px">
+      <div><div style="color:var(--text-3);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px">${dayTitle(ds)}</div><div style="font-size:22px;font-weight:800">${tpl.name}</div></div>
+      <button onclick="closeModal('session-preview')" style="background:none;border:none;color:var(--text-3);font-size:26px;line-height:1;cursor:pointer">×</button>
+    </div>
+    <div style="color:var(--text-2);font-size:13px;margin-bottom:14px">Revisá pesos y repeticiones. Cambiá lo que quieras y confirmá.</div>
+    ${rows || '<div class="empty">No hay ejercicios para este día.</div>'}
+    <button class="btn" style="margin-top:14px" onclick="sessConfirmPreview()">Confirmar</button>
+  </div>`;
+  ov.classList.add('open');
+}
+function sessConfirmPreview() {
+  const d = currentDraft; d.target_reps = d.target_reps || {};
+  const keep = [];
+  d.exercise_order.forEach(id => {
+    const row = document.querySelector(`#session-preview .pv-row[data-ex="${id}"]`);
+    if (!row) { keep.push(id); return; }
+    if (row.classList.contains('removed')) { delete d.sets[id]; return; }
+    keep.push(id);
+    const n = Math.max(1, parseInt(row.querySelector('.pv-sets').value, 10) || 1);
+    const w = row.querySelector('.pv-kg').value;
+    const reps = row.querySelector('.pv-reps').value.trim();
+    let arr = d.sets[id] || [];
+    while (arr.length < n) arr.push({ set_number: arr.length + 1, weight: '', reps: '', rpe: '' });
+    if (arr.length > n) arr = arr.slice(0, n);
+    arr.forEach(s => { if (!sessSetDone(s)) s.weight = w; });
+    d.sets[id] = arr;
+    if (reps && reps !== (sessMeta(id).reps || '')) d.target_reps[id] = reps; else delete d.target_reps[id];
+  });
+  d.exercise_order = keep;
+  d.confirmed = true; // lo que confirmaste no se rearma solo
+  saveDraft(currentDayTypeId, currentDayDate, d);
+  closeModal('session-preview');
+  openDay(currentDayTypeId, currentDayDate);
+  dayPaneGo(1, false);
+}
+
+// ── Paso 2: pantalla partida (Rutina ⇄ Entrenar) ──
+function dayPaneWrap(rutinaHTML) {
+  return `<div class="day-tabs"><button id="day-tab-0" class="active" onclick="dayPaneGo(0)">Rutina</button><button id="day-tab-1" onclick="dayPaneGo(1)">Entrenar</button></div>
+    <div id="day-panes" class="day-panes" onscroll="dayPaneScrolled()"><div class="day-pane" id="rutina-pane">${rutinaHTML}</div><div class="day-pane collapsed" id="session-pane"></div></div>`;
+}
+let dayPaneIdx = 0, dayPaneT = null;
+function dayPaneGo(i, smooth = true) {
+  const p = document.getElementById('day-panes'); if (!p) return;
+  dayPaneSet(i);
+  p.scrollTo({ left: i * (p.clientWidth + 16), behavior: smooth ? 'smooth' : 'auto' });
+}
+function dayPaneSet(i) {
+  dayPaneIdx = i;
+  const sd = document.getElementById('screen-day'); if (sd) sd.classList.toggle('sx-mode', i === 1); // Entrenar = pantalla fija, sin foto
+  if (i === 1) window.scrollTo(0, 0);
+  [0, 1].forEach(k => {
+    const t = document.getElementById('day-tab-' + k); if (t) t.classList.toggle('active', k === i);
+    const pane = document.getElementById(k ? 'session-pane' : 'rutina-pane'); if (pane) pane.classList.toggle('collapsed', k !== i);
+  });
+}
+function dayPaneScrolled() {
+  const p = document.getElementById('day-panes'); if (!p) return;
+  document.querySelectorAll('.day-pane.collapsed').forEach(x => x.classList.remove('collapsed')); // durante el swipe se ven las dos
+  clearTimeout(dayPaneT);
+  dayPaneT = setTimeout(() => dayPaneSet(Math.round(p.scrollLeft / (p.clientWidth + 16))), 120);
+}
+function sessMount() {
+  sessViewKey = '';
+  sessRender(true);
+  if (sessTimerId) clearInterval(sessTimerId);
+  sessTimerId = setInterval(sessTick, 500);
+  const st = sessState();
+  if (st && st.phase !== 'done') dayPaneGo(1, false);
+}
+function sessUnmount() { if (sessTimerId) { clearInterval(sessTimerId); sessTimerId = null; } }
+function sessTick() {
+  if (currentScreen !== 'day' || !document.getElementById('session-pane')) { sessUnmount(); return; }
+  const st = sessState();
+  if (st && !st.pausedAt) {
+    const now = Date.now(); let ch = false;
+    if (st.phase === 'mobility') {
+      const left = (st.mobEnd - now) / 1000;
+      if (left <= 10 && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
+      if (left <= 0) { st.phase = 'work'; st.beep10 = false; sessBeepGo(); ch = true; }
+    } else if (st.phase === 'work' && st.restEnd) {
+      const left = (st.restEnd - now) / 1000;
+      if (left <= 10 && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
+      if (left <= 0) { st.restEnd = null; st.beep10 = false; sessBeepGo(); ch = true; }
+    }
+    if (ch) sessSave(st);
+  }
+  sessRender();
+}
+function sessStart() {
+  try { if (!tmrAudio) tmrAudio = new (window.AudioContext || window.webkitAudioContext)(); if (tmrAudio.resume) tmrAudio.resume(); } catch (e) {}
+  tmrBeep(660, 90); // desbloquea el audio en iPhone (tiene que salir de un toque)
+  tmrKeepAwake(true);
+  const now = Date.now();
+  sessSave({ start: now, phase: 'mobility', mobEnd: now + SESSION_MOBILITY_MIN * 60000, skipped: [] });
+  sessRender(true);
+}
+function sessSkipMobility() { const st = sessState(); if (!st) return; st.phase = 'work'; st.beep10 = false; sessSave(st); sessRender(true); }
+function sessTogglePause() {
+  const st = sessState(); if (!st) return;
+  if (st.pausedAt) {
+    const d = Date.now() - st.pausedAt;
+    if (st.restEnd) st.restEnd += d;
+    if (st.mobEnd) st.mobEnd += d;
+    st.pausedAt = null;
+  } else st.pausedAt = Date.now();
+  sessSave(st); sessRender(true);
+}
+function sessAddRest(sec) { const st = sessState(); if (!st || !st.restEnd) return; st.restEnd += sec * 1000; st.restTotal = (st.restTotal || 90) + sec; if ((st.restEnd - Date.now()) / 1000 > 10) st.beep10 = false; sessSave(st); sessRender(true); }
+function sessSkipRest() { const st = sessState(); if (!st) return; st.restEnd = null; st.beep10 = false; sessSave(st); sessRender(true); }
+function sessSkipExercise() {
+  const st = sessState(); const nx = st && sessNext(st); if (!nx) return;
+  if (!confirm(`¿Saltear ${sessExName(nx.exId)}?`)) return;
+  st.skipped = [...(st.skipped || []), nx.exId];
+  if (!sessNext(st)) { st.phase = 'done'; st.end = Date.now(); }
+  sessSave(st); sessRender(true);
+}
+function sessEndNow() {
+  const st = sessState(); if (!st) return;
+  if (!confirm('¿Terminar el entrenamiento acá?')) return;
+  st.phase = 'done'; st.end = Date.now(); st.restEnd = null; st.pausedAt = null;
+  sessSave(st); sessRender(true);
+}
+function sessLogSet() {
+  const st = sessState(); const nx = st && sessNext(st); if (!nx) return;
+  const val = id => { const x = document.getElementById(id); return x ? x.value : ''; };
+  const s = currentDraft.sets[nx.exId][nx.r];
+  s.weight = val('sess-w'); s.reps = val('sess-r'); s.rpe = val('sess-rpe'); s.done = true;
+  saveDraft(currentDayTypeId, currentDayDate, currentDraft);
+  refreshSetsForExercise(nx.exId); updateExerciseCompletion(nx.exId);
+  const after = sessNext(st);
+  if (!after) { st.phase = 'done'; st.end = Date.now(); st.restEnd = null; }
+  else if (after.b === nx.b && after.r === nx.r) st.restEnd = null; // superserie: al compañero sin descanso
+  else { const r = sessRestFor(nx.blk); st.restEnd = Date.now() + r * 1000; st.restTotal = r; st.beep10 = false; }
+  sessSave(st); sessRender(true);
+}
+async function sessFinish() {
+  const st = sessState();
+  if (st) currentDraft.duration_minutes = Math.max(1, Math.round(((st.end || Date.now()) - st.start) / 60000));
+  tmrKeepAwake(false);
+  await finishWorkout();
+}
+function sessRepsPrefill(exId, r) {
+  const prev = (currentDraft.sets[exId] || []).slice(0, r).reverse().find(s => sessSetDone(s) && s.reps);
+  if (prev) return prev.reps;
+  const m = String(sessTarget(exId).reps).match(/\d+/);
+  return isTimeBased(exId) ? '' : (m ? m[0] : '');
+}
+function sessBlocksHTML(st, nx) {
+  const plan = pacePlan(), skip = new Set((st && st.skipped) || []);
+  return plan.map((b, k) => {
+    const lines = b.ids.map(id => {
+      const sets = currentDraft.sets[id] || [];
+      const dots = sets.map((s, r) => {
+        const cur = nx && nx.exId === id && nx.r === r;
+        return `<span class="sx-dot${sessSetDone(s) ? ' ok' : ''}${cur ? ' cur' : ''}"></span>`;
+      }).join('');
+      const doneTxt = sets.filter(sessSetDone).map(s => s.weight !== '' && s.weight != null ? `${s.weight}×${s.reps || '—'}` : (s.reps || '✓')).join(' · ');
+      return `<div class="sx-line${skip.has(id) ? ' skip' : ''}"><div class="sx-ln">${sessExName(id)}${skip.has(id) ? ' · salteado' : ''}</div><div class="sx-dots">${dots}</div>${doneTxt ? `<div class="sx-log">${doneTxt}</div>` : ''}</div>`;
+    }).join('');
+    return `<div class="sx-block${nx && nx.b === k ? ' cur' : ''}">${b.ss ? '<span class="ss-tag">SS</span>' : ''}${lines}</div>`;
+  }).join('');
+}
+function sessRender(force) {
+  const el = document.getElementById('session-pane'); if (!el || !currentDraft) return;
+  let st = sessState();
+  const now = Date.now(), clock = st && st.pausedAt ? st.pausedAt : now;
+  let nx = st && st.phase === 'work' ? sessNext(st) : null;
+  if (st && st.phase === 'work' && !nx) { st.phase = 'done'; st.end = st.end || now; st.restEnd = null; sessSave(st); }
+  const resting = !!(st && st.phase === 'work' && st.restEnd);
+  const c = sessCounts(st);
+  const key = [st ? st.phase : 'intro', nx ? nx.exId + ':' + nx.r : '', resting ? 'R' : '', st && st.pausedAt ? 'P' : '', c.done, c.total, ((st && st.skipped) || []).length].join('|');
+  const elapsed = st ? ((st.end || clock) - st.start) / 1000 : 0;
+  let left = null, tot = null;
+  if (st && st.phase === 'mobility') { left = (st.mobEnd - clock) / 1000; tot = SESSION_MOBILITY_MIN * 60; }
+  if (resting) { left = (st.restEnd - clock) / 1000; tot = st.restTotal || 90; }
+  if (!force && key === sessViewKey) {
+    const e = document.getElementById('sess-elapsed'); if (e) e.textContent = sessFmt(elapsed);
+    const n = document.getElementById('sess-count'); if (n && left != null) { n.textContent = sessFmt(left); n.classList.toggle('warn', left <= 10); }
+    const bar = document.getElementById('sess-cbar'); if (bar && left != null) bar.style.width = Math.max(0, Math.min(100, 100 * left / tot)) + '%';
+    return;
+  }
+  sessViewKey = key;
+  if (!st) {
+    const plan = pacePlan(), work = plan.length ? plan[plan.length - 1].end : 0;
+    el.innerHTML = `<div class="sx-card" style="text-align:center">
+        <div style="font-size:13px;color:var(--text-3);font-weight:700;text-transform:uppercase;letter-spacing:.4px">Entrenamiento de hoy</div>
+        <div style="font-size:15px;color:var(--text-2);margin:6px 0 16px">${SESSION_MOBILITY_MIN}' de movilidad + ~${Math.round(work)}' de trabajo · ${c.total} series</div>
+        <button class="sx-big" onclick="sessStart()">▶ Iniciar entrenamiento</button>
+        <div style="color:var(--text-3);font-size:12px;margin-top:10px">Subí el volumen y sacá el modo silencio: suena a los 10" de terminar cada descanso.</div>
+      </div><div class="sx-list">${sessBlocksHTML(null, null)}</div>`;
+    return;
+  }
+  const paused = !!st.pausedAt;
+  const head = `<div class="sx-head">
+      <div><div class="sx-el" id="sess-elapsed">${sessFmt(elapsed)}</div><div class="sx-sub">${c.done} de ${c.total} series</div></div>
+      ${st.phase !== 'done' ? `<button class="sx-pause${paused ? ' on' : ''}" onclick="sessTogglePause()">${paused ? '▶ Seguir' : '⏸ Pausa'}</button>` : ''}
+    </div><div class="sx-prog"><div style="width:${c.total ? 100 * c.done / c.total : 0}%"></div></div>`;
+  let main = '';
+  if (st.phase === 'mobility') {
+    const note = DAY_NOTES[currentDayTypeId];
+    main = `<div class="sx-card"><div class="sx-kicker">Movilidad${paused ? ' · en pausa' : ''}</div>
+      <div class="sx-count" id="sess-count">${sessFmt(left)}</div><div class="sx-cbar"><div id="sess-cbar" style="width:${100 * left / tot}%"></div></div>
+      <div style="color:var(--text-2);font-size:13px;line-height:1.55;margin:12px 0 14px;text-align:left">${note ? note.body : 'Movilidad a tu ritmo: lo que te suelta hombros, espalda y cadera.'}</div>
+      <button class="sx-btn2" onclick="sessSkipMobility()">Ya estoy → empezar ejercicios</button></div>`;
+  } else if (resting) {
+    const s = currentDraft.sets[nx.exId][nx.r];
+    main = `<div class="sx-card"><div class="sx-kicker">Descanso${paused ? ' · en pausa' : ''}</div>
+      <div class="sx-count" id="sess-count">${sessFmt(left)}</div><div class="sx-cbar"><div id="sess-cbar" style="width:${100 * left / tot}%"></div></div>
+      <div style="display:flex;gap:8px;margin:14px 0"><button class="sx-btn2" onclick="sessAddRest(30)">+30"</button><button class="sx-btn2" onclick="sessSkipRest()">Saltar descanso</button></div>
+      <div class="sx-next">Próximo: <b>${sessExName(nx.exId)}</b> · serie ${nx.r + 1} de ${nx.n}${s.weight !== '' && s.weight != null ? ` · ${s.weight} ${loadUnit(nx.exId)}` : ''} · ${sessTarget(nx.exId).reps}</div></div>`;
+  } else if (st.phase === 'work' && nx) {
+    const s = currentDraft.sets[nx.exId][nx.r], t = sessTarget(nx.exId);
+    const partner = nx.blk.ss ? nx.blk.ids.filter(id => id !== nx.exId).map(sessExName).join(' + ') : '';
+    main = `<div class="sx-card"><div class="sx-kicker">Serie ${nx.r + 1} de ${nx.n}${partner ? ` · superserie con ${partner}` : ''}${paused ? ' · en pausa' : ''}</div>
+      <div class="sx-ex">${sessExName(nx.exId)}</div>
+      <div class="sx-sub" style="margin-bottom:12px">Objetivo: ${t.reps}${t.rpe ? ' · ' + t.rpe : ''}</div>
+      <div class="sx-inputs">
+        <label>${loadUnit(nx.exId)}<input id="sess-w" type="number" inputmode="decimal" step="0.5" value="${s.weight ?? ''}"></label>
+        <label>Reps<input id="sess-r" type="number" inputmode="numeric" value="${sessRepsPrefill(nx.exId, nx.r)}"></label>
+        <label>RPE<select id="sess-rpe"><option value="">—</option>${[1, 2, 3, 4, 5].map(r => `<option value="${r}">${r}</option>`).join('')}</select></label>
+      </div>
+      <button class="sx-big" onclick="sessLogSet()">✓ Serie hecha</button>
+      <button class="sx-link" onclick="sessSkipExercise()">Saltear este ejercicio</button></div>`;
+  } else {
+    main = `<div class="sx-card" style="text-align:center"><div class="sx-kicker" style="color:var(--success)">✓ Entrenamiento completo</div>
+      <div class="sx-count" style="font-size:44px">${sessFmt(elapsed)}</div><div class="sx-sub" style="margin-bottom:14px">${c.done} series</div>
+      <button class="sx-big" onclick="sessFinish()">Finalizar y guardar</button></div>`;
+  }
+  el.innerHTML = head + main + `<div class="sx-list">${sessBlocksHTML(st, nx)}</div>` + (st.phase !== 'done' ? `<button class="sx-link" style="margin:6px auto 0;display:block" onclick="sessEndNow()">Terminar acá</button>` : '');
+}
+
 // ═══ RITMO DE SESIÓN (pedido 4/10): pop-up minimizable en la pantalla del día.
 // Calcula el "horario" del día a partir de series, aproximaciones y descansos de cada ejercicio,
 // y lo compara con tu avance real (ejercicios completos = todas las series con reps + RPE).
@@ -4541,7 +4906,7 @@ function renderTodayActivities() {
       </div>`).join('');
 
   const heroHTML = pending.length
-    ? pending.map(a => hero(`openDay('${a.type_id}','${ds}')`, label, a.name)).join('')
+    ? pending.map(a => hero(`openSessionPreview('${a.type_id}','${ds}')`, label, a.name)).join('')
     : doneItems.length || isFuture ? '' : hero('showLogTrainingModal()', label, isToday ? 'Hoy es descanso · elegí qué hacer' : 'Elegí qué entrenaste');
   const restHTML = isFuture && !items.length ? `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px;color:var(--text-3);font-size:13px">Día de descanso.</div>` : '';
 
@@ -4552,9 +4917,9 @@ function renderTodayActivities() {
   const guard = isToday && queueGuardNote ? `<div style="color:var(--text-3);font-size:12px;margin-bottom:8px">${queueGuardNote}</div>` : '';
   const inner = `${doneHTML}${heroHTML}${restHTML}${guard}<div style="display:flex;gap:18px;justify-content:center;margin-bottom:14px">${links.join('')}</div>`;
 
-  const notice = (ds === todayStr()) ? (weeklyCoachHTML() + dayAfterCheckHTML() + recoveryHintHTML() + weekNoticeHTML()) : '';
-  const fw = fase1Week();
-  const faseHTML = (ds === todayStr()) ? `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:11px 14px;margin-bottom:12px">
+  const notice = (ds === todayStr()) ? (weeklyCoachHTML() + dayAfterCheckHTML() + recoveryHintHTML()) : ''; // 11/12: sin "quedó sin hacer" ni la card de Fase 1
+  const faseHTML = '';
+  const _faseOld = false ? `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:11px 14px;margin-bottom:12px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <span style="font-weight:800;font-size:13px">${fw <= FASE1.weeks ? `🟢 Fase 1 · técnica y conexión · semana ${fw}/${FASE1.weeks}` : '🟡 Fase 1 completa — toca evaluar el pase a Fase 2'}</span>
         <span style="color:var(--text-3);font-size:11px">5 fijos/sem</span>
