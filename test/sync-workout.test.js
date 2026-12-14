@@ -388,7 +388,7 @@ test('el aviso de sync fallida queda en Home tras recargar hasta que el reintent
     assert.equal(toast.textContent.includes('¡Entrenamiento guardado!'), false);
     const banner = dom.window.document.getElementById('sync-failure-banner');
     assert.ok(banner, 'el banner aparece en Home');
-    assert.match(banner.textContent, /sin guardar en la nube/);
+    assert.match(banner.textContent, /sin subir/);
     assert.match(banner.textContent, /Reintentar/);
     assert.match(banner.getAttribute('onclick') || '', /manualSync/);
     const saved = JSON.parse(dom.window.localStorage.getItem('hf_workouts'));
@@ -407,7 +407,7 @@ test('el aviso de sync fallida queda en Home tras recargar hasta que el reintent
       return !!(el && tried);
     }, 'banner tras recargar');
     const afterReload = reloaded.window.document.getElementById('sync-failure-banner');
-    assert.match(afterReload.textContent, /sin guardar en la nube/);
+    assert.match(afterReload.textContent, /sin subir/);
     const pending = JSON.parse(reloaded.window.localStorage.getItem('hf_workouts')).filter(w => w._synced === false);
     assert.equal(pending.length, 1);
     assert.equal(control.store.workouts.size, 0, 'el reintento fallido tampoco deja la fila vacía');

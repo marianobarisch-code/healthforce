@@ -97,6 +97,20 @@ test('la sesión del día sale del horario fijo, en hora de Buenos Aires', async
     assert.equal(win.eval('JSON.stringify(getDayPlan("2026-12-15"))'), JSON.stringify(['padel']));
     assert.equal(win.eval('JSON.stringify(getDayPlan("2026-12-17"))'), JSON.stringify(['piernas']));
     assert.equal(win.eval('JSON.stringify(dayItems("2026-12-15").map(i => i.type_id))'), JSON.stringify(['padel']));
+
+    win.eval(`viewDate = '2026-12-14'`);
+    assert.equal(win.weekRangeLabel(), '14 dic – 20 dic');
+
+    win.saveWorkouts([{
+      type_id: 'tiron', date: '2026-12-14', _synced: true,
+      exercise_order: ['incline-db'],
+      exercise_notes: { 'incline-db': 'nota de prueba' },
+      sets: { 'incline-db': [{ set_number: 1, weight: 20, reps: 8, rpe: 3 }] }
+    }]);
+    win.showScreen('analytics');
+    assert.equal(win.document.getElementById('history-toggle').open, true);
+    assert.match(win.document.getElementById('history-list').textContent, /nota de prueba/);
+    assert.ok(win.document.querySelector('[onclick="showScreen(\'analytics\')"]'));
   } finally {
     win.close();
   }

@@ -28,7 +28,8 @@
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-    body { padding-bottom: 100px; }
+    html { scroll-padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
+    body { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
     button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
     input, select, textarea { font-family: inherit; }
 
@@ -228,7 +229,7 @@
     .muscles { display: flex; gap: 6px; flex-wrap: wrap; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 100px; font-size: 11px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
 
-    .nav { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--surface); border-radius: 100px; padding: 6px; display: flex; gap: 4px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); z-index: 100; border: 1px solid var(--border); }
+    .nav { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--surface); border-radius: 100px; padding: 6px; display: flex; gap: 4px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); z-index: 100; border: 1px solid var(--border); }
     .nav-btn { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text-2); transition: all 0.2s; }
     .nav-btn.active { background: var(--accent); color: #000; }
     .nav-btn svg { width: 22px; height: 22px; }
@@ -326,7 +327,8 @@
     .suggestion-card { background: rgba(212, 255, 61, 0.1); border: 1px solid rgba(212, 255, 61, 0.3); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; }
     .suggestion-card .label { font-weight: 700; color: var(--accent); text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px; margin-right: 6px; }
     .suggestion-card .weight { color: var(--text); font-weight: 700; font-size: 14px; }
-    .suggestion-card .hint { color: var(--text-2); font-style: italic; margin-left: 6px; font-size: 11px; }
+    .suggestion-card .hint { color: var(--text-2); font-style: italic; margin-left: 6px; font-size: 11px; line-height: 1.45; }
+    .suggestion-card .hint .nw { white-space: nowrap; }
 
     .exercise-actions { display: flex; gap: 6px; margin-bottom: 10px; }
     .ex-action-btn { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
@@ -376,9 +378,8 @@
     .history-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; letter-spacing: -0.01em; }
     .history-stats { font-size: 13px; color: var(--text-2); }
 
-    .range-pills { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-    .range-pills::-webkit-scrollbar { display: none; }
-    .range-pill { flex-shrink: 0; padding: 8px 14px; border-radius: 100px; background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 600; border: 1px solid var(--border); white-space: nowrap; }
+    .range-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+    .range-pill { padding: 8px 12px; border-radius: 100px; background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 600; border: 1px solid var(--border); white-space: nowrap; }
     .range-pill.active { background: var(--accent); color: #000; border-color: var(--accent); }
 
     .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
@@ -404,8 +405,8 @@
     .cardio-prescription .meta { font-size: 13px; opacity: 0.7; }
     .cardio-log-form { background: var(--surface); border-radius: var(--radius); padding: 18px; border: 1px solid var(--border); margin-bottom: 16px; }
 
-    .toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #000; padding: 12px 20px; border-radius: 100px; font-weight: 700; font-size: 14px; z-index: 300; opacity: 0; transition: opacity 0.3s; pointer-events: none; max-width: 90%; text-align: center; }
-    .toast.show { opacity: 1; }
+    .toast { position: fixed; top: auto; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--accent); color: #000; padding: 12px 16px; border-radius: 100px; font-weight: 700; font-size: 13px; line-height: 1.2; z-index: 400; opacity: 0; transition: opacity 0.3s; pointer-events: none; text-align: center; }
+    .toast.show { opacity: 1; pointer-events: auto; cursor: pointer; }
     .toast.error { background: var(--danger); color: #fff; }
 
     .sync-indicator { position: fixed; top: 16px; right: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 100px; padding: 6px 12px; font-size: 11px; font-weight: 600; color: var(--text-2); display: none; align-items: center; gap: 6px; z-index: 150; }
@@ -524,11 +525,11 @@
     <div class="progress-bar"><div class="progress-bar-fill" id="week-progress-fill" style="width: 0%"></div></div>
   </div>
   <div class="range-pills" id="range-pills">
-    <button class="range-pill active" data-range="week-mon">Lun → hoy</button>
-    <button class="range-pill" data-range="7d">Últimos 7d</button>
-    <button class="range-pill" data-range="month">Mes → hoy</button>
-    <button class="range-pill" data-range="30d">Últimos 30d</button>
-    <button class="range-pill" data-range="ytd">YTD</button>
+    <button class="range-pill active" data-range="week-mon">Semana</button>
+    <button class="range-pill" data-range="7d">7 días</button>
+    <button class="range-pill" data-range="month">Mes</button>
+    <button class="range-pill" data-range="30d">30 días</button>
+    <button class="range-pill" data-range="ytd">Año</button>
   </div>
   <div id="analytics-content"></div>
   <details class="history-toggle" id="history-toggle">
@@ -555,6 +556,10 @@
   <div id="gcal-card"></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:18px 0 10px">Entrenamiento</div>
   <div id="voice-cues-card"></div>
+  <button type="button" onclick="showScreen('analytics')" style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;text-align:left;color:inherit;cursor:pointer">
+    <span style="font-weight:700;font-size:14px">Historial de entrenos</span>
+    <span style="color:var(--text-3);font-size:18px">›</span>
+  </button>
   <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.4</strong></div>
 </section>
 
@@ -674,7 +679,7 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" onclick="this.classList.remove('show')"></div>
 
 <script>
 const SUPABASE_URL = 'https://zotgrzxuxixplpkptnya.supabase.co';
@@ -1164,7 +1169,9 @@ function suggestNextSession(exId, prescribedReps, currentDateStr) {
   const u = loadUnit(exId);
   const target = parseRepsRange(prescribedReps);          // { min, max }
   const ago = daysAgo(last.date);
-  const ref = `(hace ${ago}d)`;
+  const nb = '\u00a0';
+  const ref = `(hace${nb}${ago}d)`;
+  const kilos = (w) => `${w}${nb}${u}`;
 
   // Peso de trabajo = el más pesado usado; reps = la serie limitante a ese peso
   const workWeight = Math.max(...sets.map(s => +s.weight));
@@ -1180,10 +1187,10 @@ function suggestNextSession(exId, prescribedReps, currentDateStr) {
   if (!target.min && !target.max) {
     if (avgRpe !== null && avgRpe <= 3) {
       weight = getNextWeight(workWeight, exId); action = 'up';
-      note = `Te sobró (${rpeTxt}) → podés subir a ${weight} ${u} ${ref}`;
+      note = `Te sobró (${rpeTxt}) → podés subir a ${kilos(weight)} ${ref}`;
     } else {
       action = 'maintain';
-      note = `Repetí ${workWeight} ${u} (${rpeTxt}) ${ref}`;
+      note = `Repetí ${kilos(workWeight)} (${rpeTxt}) ${ref}`;
     }
     return { weight, action, note, last_weight: workWeight, last_avg_rpe: avgRpe, last_date: last.date, last_sets: sets };
   }
@@ -1194,11 +1201,11 @@ function suggestNextSession(exId, prescribedReps, currentDateStr) {
   if (hitTop && (avgRpe === null || avgRpe <= 4)) {
     // Doble progresión: tope del rango con margen → subí peso
     weight = getNextWeight(workWeight, exId); action = 'up';
-    note = `Tope del rango (${minReps} reps, ${rpeTxt}) → subí a ${weight} ${u} ${ref}`;
+    note = `Tope del rango (${minReps}${nb}reps, ${rpeTxt}) → subí a ${kilos(weight)} ${ref}`;
   } else if (avgRpe !== null && avgRpe <= 3 && !belowFloor) {
     // Te sobró aunque no estés en el tope → subí (o sumá reps)
     weight = getNextWeight(workWeight, exId); action = 'up';
-    note = `Te sobró (${rpeTxt}) → subí a ${weight} ${u}, o sumá reps hacia ${target.max} ${ref}`;
+    note = `Te sobró (${rpeTxt}) → subí a ${kilos(weight)}, o sumá reps hacia${nb}${target.max}${nb}${ref}`;
   } else if (belowFloor) {
     // Por debajo del piso del rango — solo bajar si grindeaste 2 veces seguidas
     const prev = getLastSessionForExercise(exId, last.date);
@@ -1209,15 +1216,15 @@ function suggestNextSession(exId, prescribedReps, currentDateStr) {
     }
     if ((avgRpe === null || avgRpe >= 5) && prevBelow) {
       weight = Math.max(0, Math.round((workWeight - getIncrement(exId)) * 2) / 2); action = 'down';
-      note = `2da vez bajo ${target.min} reps al límite → bajá a ${weight} ${u} ${ref}`;
+      note = `2da vez bajo ${target.min}${nb}reps al límite → bajá a ${kilos(weight)} ${ref}`;
     } else {
       action = 'maintain';
-      note = `Quedaste en ${minReps} (piso ${target.min}) → repetí ${workWeight} ${u} y apuntá al rango ${ref}`;
+      note = `Quedaste en ${minReps} (piso${nb}${target.min}) → repetí ${kilos(workWeight)} y apuntá al rango ${ref}`;
     }
   } else {
     // Dentro del rango → mantené peso y sumá reps (doble progresión)
     action = 'maintain';
-    note = `Dentro del rango (${minReps} reps, ${rpeTxt}) → mantené ${workWeight} ${u} y sumá reps hacia ${target.max} ${ref}`;
+    note = `Dentro del rango (${minReps}${nb}reps, ${rpeTxt}) → mantené ${kilos(workWeight)} y sumá reps hacia${nb}${target.max}${nb}${ref}`;
   }
   return { weight, action, note, last_weight: workWeight, last_avg_rpe: avgRpe, last_date: last.date, last_sets: sets };
 }
@@ -1818,6 +1825,11 @@ function showScreen(name) {
   if (name === 'home' || name === 'training' || name === 'nutrition') renderHome();
   if (name === 'progress') renderProgress();
   if (name === 'settings') renderSettings();
+  if (name === 'analytics') {
+    renderAnalytics();
+    const hist = document.getElementById('history-toggle');
+    if (hist) hist.open = true;
+  }
   window.scrollTo(0, 0);
 }
 
@@ -2116,9 +2128,10 @@ function setHomeView(v) { homeView = v; renderHome(); }
 function pickDay(dateStr) { viewDate = dateStr; homeView = 'day'; renderHome(); }
 
 function weekRangeLabel() {
-  const ws = getWeekStart(viewDateObj());
-  const we = new Date(ws); we.setDate(we.getDate() + 6);
-  return `${ws.getDate()} ${MONTHS_ES[ws.getMonth()]} – ${we.getDate()} ${MONTHS_ES[we.getMonth()]}`;
+  const mon = mondayOf(viewDate || todayStr());
+  const sun = addDaysISO(mon, 6);
+  const bit = (iso) => { const [, m, d] = iso.split('-'); return `${+d} ${MONTHS_ES[+m - 1]}`; };
+  return `${bit(mon)} – ${bit(sun)}`;
 }
 function dayHasData(dateStr) {
   const tr = workoutsForDate(dateStr).length > 0;
@@ -2669,7 +2682,7 @@ function renderStrengthDay(typeId, dateStr) {
           <span class="label" style="color:${a.col};margin:0">${a.label}</span>${wTxt}
           <button onclick="event.stopPropagation();openExerciseHistory('${exId}')" style="margin-left:auto;background:none;border:1px solid var(--border);border-radius:8px;color:var(--text-2);font-size:11px;font-weight:700;padding:3px 9px;cursor:pointer">📊 Histórico</button>
         </div>
-        <div class="hint" style="margin:0;font-style:normal">${suggestion.note}</div>
+        <div class="hint" style="margin:0;font-style:normal">${suggestion.note.replace(/([^\s]+(?:\u00a0[^\s]+)+)/g, '<span class="nw">$1</span>')}</div>
       </div>`;
     }
 
@@ -5972,11 +5985,11 @@ function renderSyncStatus() {
   const pendingList = loadWorkouts().filter(workoutNeedsSync);
   const pending = pendingList.length;
   if (pending > 0) {
-    el.innerHTML = `<div id="sync-failure-banner" onclick="manualSync()" style="display:flex;align-items:center;gap:10px;background:rgba(239,68,68,.12);border:1px solid var(--danger);border-radius:var(--radius-sm);padding:11px 14px;margin-bottom:14px;cursor:pointer">
+    el.innerHTML = `<div id="sync-failure-banner" onclick="manualSync()" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:rgba(239,68,68,.12);border:1px solid var(--danger);border-radius:var(--radius-sm);padding:11px 14px;margin-bottom:14px;cursor:pointer">
       <span style="font-size:18px">⚠️</span>
       <div style="flex:1;min-width:0">
-        <div style="color:var(--danger);font-weight:700;font-size:13px">${pending} entreno${pending > 1 ? 's' : ''} sin guardar en la nube</div>
-        <div style="color:var(--text-3);font-size:11px">Tocá para reintentar la sincronización</div>
+        <div style="color:var(--danger);font-weight:700;font-size:13px;white-space:nowrap">${pending} entreno${pending > 1 ? 's' : ''} sin subir</div>
+        <div style="color:var(--text-3);font-size:11px">Tocá para reintentar</div>
       </div>
       <span style="color:var(--danger);font-weight:700;font-size:13px;white-space:nowrap">Reintentar ↻</span>
     </div>`;
