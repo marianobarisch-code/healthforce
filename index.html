@@ -555,7 +555,7 @@
   <div id="gcal-card"></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:18px 0 10px">Entrenamiento</div>
   <div id="voice-cues-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.2</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.3</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -1072,6 +1072,39 @@ function getNextWeight(weight, exId) {
   return Math.round(next * 2) / 2; // redondeo a 0.5
 }
 
+function parseLoggedNumber(raw) {
+  if (raw == null || raw === '') return '';
+  const n = Number(String(raw).trim().replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : '';
+}
+function applyWeightForward(sets, idx) {
+  if (!sets || !sets[idx]) return;
+  const value = sets[idx].weight;
+  for (let i = idx + 1; i < sets.length; i++) {
+    if (sets[i].done) continue;
+    sets[i].weight = value;
+  }
+}
+function exerciseNoteText(workout, exId) {
+  const map = (workout && workout.exercise_notes) || {};
+  const direct = map[exId];
+  if (direct != null && String(direct).trim()) return String(direct).trim();
+  const sets = (workout && workout.sets && workout.sets[exId]) || [];
+  const hit = sets.find(s => s && s.note && String(s.note).trim());
+  return hit ? String(hit.note).trim() : '';
+}
+function escAttr(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+function lastTimeReference(exId, beforeDateStr) {
+  const last = getLastSessionForExercise(exId, beforeDateStr);
+  if (!last) return '';
+  const ago = daysAgo(last.date);
+  const when = ago <= 0 ? 'hoy' : ago === 1 ? 'hace 1 día' : `hace ${ago} días`;
+  const sets = (last.sets[exId] || []).filter(s => s.weight !== '' && s.weight != null && s.reps !== '' && s.reps != null);
+  const bits = sets.map(s => `${s.weight}×${s.reps}`).join(' · ');
+  return bits ? `Última ${when} · ${bits}` : `Última ${when}`;
+}
 function getLastSessionForExercise(exId, beforeDateStr) {
   const ws = loadWorkouts()
     .filter(w => w.sets && w.sets[exId] && w.sets[exId].some(s => s.weight && s.reps))
@@ -1472,7 +1505,11 @@ function mapServerToLocal(sw) {
     const sortedSets = sw.workout_sets.slice().sort((a,b) => a.set_number - b.set_number);
     sortedSets.forEach(s => {
       if (!local.sets[s.exercise_id]) { local.sets[s.exercise_id] = []; local.exercise_order.push(s.exercise_id); }
-      local.sets[s.exercise_id].push({ set_number: s.set_number, weight: s.weight_kg, reps: s.reps, rpe: s.rpe });
+      local.sets[s.exercise_id].push({ set_number: s.set_number, weight: s.weight_kg, reps: s.reps, rpe: s.rpe, note: s.notes || '' });
+      if (s.notes && String(s.notes).trim()) {
+        local.exercise_notes = local.exercise_notes || {};
+        if (!local.exercise_notes[s.exercise_id]) local.exercise_notes[s.exercise_id] = String(s.notes).trim();
+      }
     });
   }
   if (sw.cardio_metrics && sw.cardio_metrics.length) {
@@ -1603,7 +1640,12 @@ async function replaceWorkoutSets(workoutId, setsToInsert) {
     if (delErr) throw delErr;
   }
   if (!setsToInsert.length) return;
-  const { error } = await sb.from('workout_sets').insert(setsToInsert);
+  let payload = setsToInsert;
+  let { error } = await sb.from('workout_sets').insert(payload);
+  if (error && payload.some(s => s.notes != null) && /notes/i.test((error.message || '') + (error.details || ''))) {
+    payload = payload.map(s => { const copy = Object.assign({}, s); delete copy.notes; return copy; });
+    ({ error } = await sb.from('workout_sets').insert(payload));
+  }
   if (error) {
     if (previous.length) {
       const { error: rErr } = await sb.from('workout_sets').insert(previous.map(setRowForInsert));
@@ -1679,9 +1721,10 @@ async function pushWorkoutToServer(localWorkout) {
         if (hasData) {
           setsToInsert.push({
             workout_id: id, exercise_id: exId, set_number: s.set_number,
-            weight_kg: s.weight === '' || s.weight == null ? null : Number(s.weight),
+            weight_kg: parseLoggedNumber(s.weight) === '' ? null : parseLoggedNumber(s.weight),
             reps: s.reps === '' || s.reps == null ? null : Number(s.reps),
-            rpe: s.rpe === '' || s.rpe == null ? null : Number(s.rpe)
+            rpe: s.rpe === '' || s.rpe == null ? null : Number(s.rpe),
+            notes: exerciseNoteText(localWorkout, exId) || null
           });
         }
       });
@@ -2635,6 +2678,7 @@ function renderStrengthDay(typeId, dateStr) {
           <div class="sets-table-header"><span>#</span><span>${loadUnitLabel(exId)}</span><span>Reps</span><span>RPE</span><span></span></div>
           <div class="sets-list" id="sets-${exId}">${renderSets(exId, sets, history)}</div>
           <button class="add-set-btn" onclick="addSet('${exId}')">+ Agregar serie</button>
+          <input type="text" class="set-input" style="text-align:left;margin-top:8px" placeholder="Nota (ej: el hombro izquierdo molestó)" value="${escAttr(exerciseNoteText(draft, exId))}" onchange="updateExerciseNote('${exId}', this.value)">
           ${whyHTML}
         </div>
       </div>
@@ -2692,7 +2736,7 @@ function renderSets(exId, sets, history) {
     return `
     <div class="set-row${pr ? ' pr' : ''}">
       <span class="set-num">${pr ? '🏆' : s.set_number}</span>
-      <input type="number" class="set-input" placeholder="${loadUnit(exId)}" value="${s.weight ?? ''}" onchange="updateSet('${exId}', ${idx}, 'weight', this.value)" inputmode="${isTimeBased(exId) ? 'numeric' : 'decimal'}" step="${isTimeBased(exId) ? '1' : '0.5'}">
+      <input type="text" class="set-input" placeholder="${loadUnit(exId)}" value="${s.weight ?? ''}" onchange="updateSet('${exId}', ${idx}, 'weight', this.value)" inputmode="${isTimeBased(exId) ? 'numeric' : 'decimal'}">
       <input type="number" class="set-input" placeholder="reps" value="${s.reps ?? ''}" onchange="updateSet('${exId}', ${idx}, 'reps', this.value)" inputmode="numeric">
       <select class="rpe-select" onchange="updateSet('${exId}', ${idx}, 'rpe', this.value)">
         <option value="">—</option>
@@ -2718,11 +2762,25 @@ function toggleExercise(exId) {
 function updateSet(exId, idx, field, val) {
   if (!currentDraft.sets[exId]) currentDraft.sets[exId] = [];
   if (!currentDraft.sets[exId][idx]) currentDraft.sets[exId][idx] = { set_number: idx+1 };
-  currentDraft.sets[exId][idx][field] = val;
+  if (field === 'weight') {
+    const n = parseLoggedNumber(val);
+    currentDraft.sets[exId][idx].weight = n === '' ? '' : n;
+    applyWeightForward(currentDraft.sets[exId], idx);
+  } else {
+    currentDraft.sets[exId][idx][field] = val;
+  }
   saveDraft(currentDayTypeId, currentDayDate, currentDraft);
-  // Re-render sets para detectar PRs
+  // Re-render sets para detectar PRs y para mostrar el peso copiado hacia adelante
   if (field === 'weight' || field === 'reps') refreshSetsForExercise(exId);
   updateExerciseCompletion(exId);
+}
+function updateExerciseNote(exId, val) {
+  if (!currentDraft.exercise_notes) currentDraft.exercise_notes = {};
+  const text = String(val || '').trim();
+  if (text) currentDraft.exercise_notes[exId] = text;
+  else delete currentDraft.exercise_notes[exId];
+  (currentDraft.sets[exId] || []).forEach(s => { s.note = text; });
+  saveDraft(currentDayTypeId, currentDayDate, currentDraft);
 }
 function addSet(exId) {
   if (!currentDraft.sets[exId]) currentDraft.sets[exId] = [];
@@ -3791,11 +3849,16 @@ function renderHistory() {
       stats = `${w.velocity} km/h · ${w.series_completed || '—'} series${w.rpe ? ' · RPE ' + w.rpe : ''}`;
     }
     const syncBadge = w._synced === false ? '<span class="badge" style="background: var(--danger); color: white;">Sin sync</span>' : '';
+    const noteBits = [];
+    const order = w.exercise_order || Object.keys(w.sets || {});
+    order.forEach(id => { const n = exerciseNoteText(w, id); if (n) noteBits.push(n); });
+    const noteLine = noteBits.length ? `<div class="history-stats" style="color:var(--text-2);margin-top:4px">${noteBits.map(escAttr).join(' · ')}</div>` : '';
     return `
       <div class="history-item">
         <div class="history-date">${d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         <div class="history-name">${tpl ? tpl.name : w.type_id}</div>
         <div class="history-stats">${stats} ${syncBadge}</div>
+        ${noteLine}
       </div>
     `;
   }).join('');
@@ -4621,16 +4684,24 @@ function sessPaceStatus(st, nx, clock) {
   const delta = projected - planned;
   return { delta, total: sch.total, endAt: startAt + (sch.total + delta) * 1000 };
 }
+// Atrasado = el próximo arranque (o el cierre) cae después del horario de sessSchedule.
+// Ese horario es 10' de movilidad + cada serie (paceSetDur) + el descanso planificado entre series.
+// delta en segundos: > 10' rojo, cualquier atraso menor amarillo, a tiempo o adelantado verde.
+function sessPaceBand(deltaSec) {
+  if (deltaSec > 10 * 60) return { band: 'red', col: 'var(--danger)' };
+  if (deltaSec > 0) return { band: 'yellow', col: 'var(--gold)' };
+  return { band: 'green', col: 'var(--success)' };
+}
 function sessPaceText(ps) {
   const mins = Math.round(Math.abs(ps.delta) / 60);
   const hhmm = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
-  if (ps.done) return { txt: `Terminaste en ${Math.round(ps.real / 60)}' · plan ${Math.round(ps.total / 60)}'`, col: ps.delta > 240 ? 'var(--gold)' : 'var(--success)' };
-  let txt, col;
-  if (ps.delta > 240) { txt = `🔴 Atrasado ${mins}'`; col = 'var(--danger)'; }
-  else if (ps.delta > 60) { txt = `🟡 Atrasado ${mins}'`; col = 'var(--gold)'; }
-  else if (ps.delta < -60) { txt = `🟢 Adelantado ${mins}'`; col = 'var(--success)'; }
-  else { txt = '🟢 En tiempo'; col = 'var(--success)'; }
-  return { txt: `${txt} · plan ${Math.round(ps.total / 60)}' · fin ~${hhmm(ps.endAt)}`, col };
+  const band = sessPaceBand(ps.delta);
+  if (ps.done) return { txt: `Terminaste en ${Math.round(ps.real / 60)}' · plan ${Math.round(ps.total / 60)}'`, col: band.col, band: band.band };
+  let txt;
+  if (band.band === 'red' || band.band === 'yellow') txt = `${band.band === 'red' ? '🔴' : '🟡'} Atrasado ${mins}'`;
+  else if (ps.delta < -60) txt = `🟢 Adelantado ${mins}'`;
+  else txt = '🟢 En tiempo';
+  return { txt: `${txt} · plan ${Math.round(ps.total / 60)}' · fin ~${hhmm(ps.endAt)}`, col: band.col, band: band.band };
 }
 function sessCounts(st) {
   const skip = new Set((st && st.skipped) || []); let total = 0, done = 0;
@@ -4661,7 +4732,7 @@ function openSessionPreview(typeId, ds) {
       <div class="pv-inputs">
         <label>Series<input class="pv-sets" type="number" inputmode="numeric" min="1" value="${sets.length || m.sets || 1}"></label>
         <label>Reps<input class="pv-reps" type="text" value="${sessTarget(id).reps}"></label>
-        <label>${loadUnit(id)}<input class="pv-kg" type="number" inputmode="decimal" step="0.5" value="${w}"></label>
+        <label>${loadUnit(id)}<input class="pv-kg" type="text" inputmode="decimal" value="${w}"></label>
       </div>
     </div>`;
   }).join('');
@@ -4685,7 +4756,8 @@ function sessConfirmPreview() {
     if (row.classList.contains('removed')) { delete d.sets[id]; return; }
     keep.push(id);
     const n = Math.max(1, parseInt(row.querySelector('.pv-sets').value, 10) || 1);
-    const w = row.querySelector('.pv-kg').value;
+    const wRaw = parseLoggedNumber(row.querySelector('.pv-kg').value);
+    const w = wRaw === '' ? '' : wRaw;
     const reps = row.querySelector('.pv-reps').value.trim();
     let arr = d.sets[id] || [];
     while (arr.length < n) arr.push({ set_number: arr.length + 1, weight: '', reps: '', rpe: '' });
@@ -4804,7 +4876,10 @@ function sessLogSet() {
   const st = sessState(); const nx = st && sessNext(st); if (!nx) return;
   const val = id => { const x = document.getElementById(id); return x ? x.value : ''; };
   const s = currentDraft.sets[nx.exId][nx.r];
-  s.weight = val('sess-w'); s.reps = val('sess-r'); s.rpe = val('sess-rpe'); s.done = true;
+  const loggedW = parseLoggedNumber(val('sess-w'));
+  s.weight = loggedW === '' ? '' : loggedW;
+  s.reps = val('sess-r'); s.rpe = val('sess-rpe'); s.done = true;
+  applyWeightForward(currentDraft.sets[nx.exId], nx.r);
   saveDraft(currentDayTypeId, currentDayDate, currentDraft);
   refreshSetsForExercise(nx.exId); updateExerciseCompletion(nx.exId);
   const after = sessNext(st);
@@ -4857,7 +4932,11 @@ function sessRender(force) {
     const e = document.getElementById('sess-elapsed'); if (e) e.textContent = sessFmt(elapsed);
     const n = document.getElementById('sess-count'); if (n && left != null) { n.textContent = sessFmt(left); n.classList.toggle('warn', left <= SESSION_WARN_SEC); }
     const bar = document.getElementById('sess-cbar'); if (bar && left != null) bar.style.width = Math.max(0, Math.min(100, 100 * left / tot)) + '%';
-    const pe = document.getElementById('sess-pace'); if (pe && st) { const pt = sessPaceText(sessPaceStatus(st, nx, clock)); pe.textContent = pt.txt; pe.style.color = pt.col; }
+    if (st) {
+      const pt = sessPaceText(sessPaceStatus(st, nx, clock));
+      const pe = document.getElementById('sess-pace'); if (pe) { pe.textContent = pt.txt; pe.style.color = pt.col; }
+      if (e) e.style.color = pt.col;
+    }
     return;
   }
   sessViewKey = key;
@@ -4874,7 +4953,7 @@ function sessRender(force) {
   const paused = !!st.pausedAt;
   const pt = sessPaceText(sessPaceStatus(st, nx, clock));
   const head = `<div class="sx-head">
-      <div style="min-width:0"><div class="sx-el" id="sess-elapsed">${sessFmt(elapsed)}</div><div class="sx-sub">${c.done} de ${c.total} series</div>
+      <div style="min-width:0"><div class="sx-el" id="sess-elapsed" style="color:${pt.col}">${sessFmt(elapsed)}</div><div class="sx-sub">${c.done} de ${c.total} series</div>
         <div id="sess-pace" style="font-size:13px;font-weight:700;color:${pt.col};margin-top:2px">${pt.txt}</div></div>
       ${st.phase !== 'done' ? `<button class="sx-pause${paused ? ' on' : ''}" onclick="sessTogglePause()">${paused ? '▶ Seguir' : '⏸ Pausa'}</button>` : ''}
     </div><div class="sx-prog"><div style="width:${c.total ? 100 * c.done / c.total : 0}%"></div></div>`;
@@ -4890,15 +4969,17 @@ function sessRender(force) {
     main = `<div class="sx-card"><div class="sx-kicker">Descanso${paused ? ' · en pausa' : ''}</div>
       <div class="sx-count" id="sess-count">${sessFmt(left)}</div><div class="sx-cbar"><div id="sess-cbar" style="width:${100 * left / tot}%"></div></div>
       <div style="display:flex;gap:8px;margin:14px 0"><button class="sx-btn2" onclick="sessAddRest(30)">+30"</button><button class="sx-btn2" onclick="sessSkipRest()">Saltar descanso</button></div>
-      <div class="sx-next">Próximo: <b>${sessExName(nx.exId)}</b> · serie ${nx.r + 1} de ${nx.n}${s.weight !== '' && s.weight != null ? ` · ${s.weight} ${loadUnit(nx.exId)}` : ''} · ${sessTarget(nx.exId).reps}</div></div>`;
+      <div class="sx-next">Próximo: <b>${sessExName(nx.exId)}</b> · serie ${nx.r + 1} de ${nx.n}${s.weight !== '' && s.weight != null ? ` · ${s.weight} ${loadUnit(nx.exId)}` : ''} · ${sessTarget(nx.exId).reps}</div>
+      ${lastTimeReference(nx.exId, currentDayDate) ? `<div class="sx-sub" style="margin-top:8px">${escAttr(lastTimeReference(nx.exId, currentDayDate))}</div>` : ''}</div>`;
   } else if (st.phase === 'work' && nx) {
     const s = currentDraft.sets[nx.exId][nx.r], t = sessTarget(nx.exId);
     const partner = nx.blk.ss ? nx.blk.ids.filter(id => id !== nx.exId).map(sessExName).join(' + ') : '';
     main = `<div class="sx-card"><div class="sx-kicker">Serie ${nx.r + 1} de ${nx.n}${partner ? ` · superserie con ${partner}` : ''}${paused ? ' · en pausa' : ''}</div>
       <div class="sx-ex">${sessExName(nx.exId)}</div>
+      ${lastTimeReference(nx.exId, currentDayDate) ? `<div class="sx-sub" style="margin-bottom:8px">${escAttr(lastTimeReference(nx.exId, currentDayDate))}</div>` : ''}
       <div class="sx-sub" style="margin-bottom:12px">Objetivo: ${t.reps}${t.rpe ? ' · ' + t.rpe : ''}</div>
       <div class="sx-inputs">
-        <label>${loadUnit(nx.exId)}<input id="sess-w" type="number" inputmode="decimal" step="0.5" value="${s.weight ?? ''}"></label>
+        <label>${loadUnit(nx.exId)}<input id="sess-w" type="text" inputmode="decimal" value="${s.weight ?? ''}"></label>
         <label>Reps<input id="sess-r" type="number" inputmode="numeric" value="${sessRepsPrefill(nx.exId, nx.r)}"></label>
         <label>RPE<select id="sess-rpe"><option value="">—</option>${[1, 2, 3, 4, 5].map(r => `<option value="${r}">${r}</option>`).join('')}</select></label>
       </div>
