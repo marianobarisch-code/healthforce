@@ -532,7 +532,8 @@
   <div id="gcal-card"></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:18px 0 10px">Entrenamiento</div>
   <div id="voice-cues-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.5</strong></div>
+  <div id="watch-shortcut-card" style="margin-top:10px"></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.6</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -2899,6 +2900,42 @@ function renderVoiceCuesCard() {
     <span style="flex:none;background:${on ? 'var(--accent)' : 'var(--surface-2)'};color:${on ? '#0a0a0a' : 'var(--text-2)'};border-radius:999px;padding:6px 12px;font-weight:800;font-size:12px">${on ? 'Sí' : 'No'}</span>
   </button>`;
 }
+// ── Apple Watch vía Atajos (14/12): una web no puede iniciar un workout; un Atajo del iPhone sí.
+// Al tocar "Iniciar entrenamiento" se abre shortcuts://run-shortcut con el nombre guardado.
+const WATCH_SC_KEY = 'hf_watch_shortcut'; // nombre del atajo; '' = apagado
+function watchShortcutName() { const v = localStorage.getItem(WATCH_SC_KEY); return v == null ? 'Start Workout' : v; }
+function watchShortcutRun() {
+  const name = watchShortcutName().trim();
+  if (!name) return;
+  try { window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(name); } catch (e) {}
+}
+function renderWatchShortcutCard() {
+  const el = document.getElementById('watch-shortcut-card'); if (!el) return;
+  const name = watchShortcutName(), on = !!name.trim();
+  el.innerHTML = `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:14px">Iniciar en Apple Watch</div>
+        <div style="color:var(--text-3);font-size:12px;margin-top:2px">Al tocar Iniciar entrenamiento corre tu Atajo para que el reloj (y Whoop) registren la sesión.</div>
+      </div>
+      <button type="button" onclick="toggleWatchShortcut()" style="flex:none;border:none;background:${on ? 'var(--accent)' : 'var(--surface-2)'};color:${on ? '#0a0a0a' : 'var(--text-2)'};border-radius:999px;padding:6px 12px;font-weight:800;font-size:12px">${on ? 'Sí' : 'No'}</button>
+    </div>
+    ${on ? `<div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+      <span style="color:var(--text-3);font-size:12px;flex:none">Atajo:</span>
+      <input id="watch-sc-name" value="${escAttr(name)}" onchange="saveWatchShortcutName(this.value)" style="flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:8px 10px;font-size:14px">
+      <button type="button" onclick="watchShortcutRun()" style="flex:none;background:none;border:1px solid var(--border);border-radius:999px;color:var(--text-2);padding:7px 12px;font-size:12px;font-weight:700">Probar</button>
+    </div>` : ''}
+  </div>`;
+}
+function toggleWatchShortcut() {
+  const on = !!watchShortcutName().trim();
+  localStorage.setItem(WATCH_SC_KEY, on ? '' : 'Start Workout');
+  renderWatchShortcutCard();
+}
+function saveWatchShortcutName(v) {
+  localStorage.setItem(WATCH_SC_KEY, String(v || '').trim() || 'Start Workout');
+  toast('Atajo guardado ✓'); renderWatchShortcutCard();
+}
 function toggleVoiceCues() {
   const next = !voiceCuesOn();
   localStorage.setItem(VOICE_CUES_KEY, next ? '1' : '0');
@@ -4366,6 +4403,7 @@ function sessStart() {
   const now = Date.now();
   sessSave({ start: now, phase: 'mobility', mobEnd: now + SESSION_MOBILITY_MIN * 60000, skipped: [] });
   sessRender(true);
+  watchShortcutRun(); // 14/12: arranca el entreno en el Apple Watch vía Atajo (para que Whoop lo registre)
 }
 function sessSkipMobility() { const st = sessState(); if (!st) return; st.phase = 'work'; st.beep10 = false; sessSave(st); sessRender(true); }
 function sessTogglePause() {
@@ -4775,7 +4813,7 @@ async function loadGcalState() {
 function renderSettings() {
   loadGcalState().then(renderGcalCard);
   renderGcalCard();
-  renderVoiceCuesCard();
+  renderVoiceCuesCard(); renderWatchShortcutCard();
 }
 
 function relTime(iso) {
