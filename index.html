@@ -553,7 +553,9 @@
   <div class="header"><h1>Ajustes</h1></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Conexiones</div>
   <div id="gcal-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.1</strong></div>
+  <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:18px 0 10px">Entrenamiento</div>
+  <div id="voice-cues-card"></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.2</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -2836,6 +2838,117 @@ function tmrBeep(freq, ms) {
   } catch (e) {}
 }
 function tmrVibrate(pat) { try { navigator.vibrate && navigator.vibrate(pat); } catch (e) {} }
+
+// Voz en el descanso (en-US). Reemplaza el beep de los 15" mientras está prendida,
+// para no apilar tono + frase. Cada aviso suena una sola vez y vibra por si el teléfono está en silencio.
+const REST_VOICE_CUES = [
+  { sec: 60, say: 'One minute' },
+  { sec: 30, say: 'Thirty seconds' },
+  { sec: 10, say: 'Ten seconds' },
+  { sec: 3, say: 'Get ready' }
+];
+const VOICE_CUES_KEY = 'hf_voice_cues';
+let restVoiceState = null, restVoiceTimer = null, restVoicePaused = false, restVoicePrimed = false;
+function voiceCuesOn() { return localStorage.getItem(VOICE_CUES_KEY) !== '0'; }
+function restVoicePrime() {
+  if (restVoicePrimed || !voiceCuesOn()) return;
+  const synth = window.speechSynthesis;
+  if (!synth || typeof SpeechSynthesisUtterance !== 'function') return;
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.lang = 'en-US';
+    u.volume = 0;
+    synth.speak(u);
+    restVoicePrimed = true;
+  } catch (e) {}
+}
+function restVoiceSay(text) {
+  const synth = window.speechSynthesis;
+  if (!synth || typeof SpeechSynthesisUtterance !== 'function') return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    synth.speak(u);
+  } catch (e) {}
+  tmrVibrate([200]);
+}
+function restVoiceCancelSpeech() {
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+}
+function restVoiceClearTimer() {
+  if (restVoiceTimer) { clearInterval(restVoiceTimer); restVoiceTimer = null; }
+}
+function restVoiceDisarm() {
+  restVoiceClearTimer();
+  restVoiceState = null;
+  restVoicePaused = false;
+  restVoiceCancelSpeech();
+}
+function restVoiceComplete() {
+  restVoiceClearTimer();
+  restVoiceState = null;
+  restVoicePaused = false;
+}
+function restVoiceRealign() {
+  if (!restVoiceState) return;
+  const left = (restVoiceState.end - Date.now()) / 1000;
+  for (const cue of REST_VOICE_CUES) {
+    if (cue.sec !== 3 && restVoiceState.total < cue.sec - 0.05) restVoiceState.fired.add(cue.sec);
+    else if (left > cue.sec) restVoiceState.fired.delete(cue.sec);
+  }
+}
+function restVoiceArm(totalSec, endMs) {
+  restVoiceClearTimer();
+  restVoiceCancelSpeech();
+  restVoicePaused = false;
+  const total = Number(totalSec) || 0;
+  if (!voiceCuesOn() || total <= 0 || !endMs) { restVoiceState = null; return; }
+  restVoiceState = { end: endMs, total, fired: new Set() };
+  restVoiceRealign();
+  restVoicePoll();
+  restVoiceTimer = setInterval(restVoicePoll, 250);
+}
+function restVoicePoll() {
+  if (!restVoiceState || restVoicePaused || !voiceCuesOn()) return;
+  const left = (restVoiceState.end - Date.now()) / 1000;
+  const total = restVoiceState.total;
+  const fired = restVoiceState.fired;
+  for (const cue of REST_VOICE_CUES) {
+    if (fired.has(cue.sec)) continue;
+    if (cue.sec !== 3 && total < cue.sec - 0.05) { fired.add(cue.sec); continue; }
+    const hit = (cue.sec === 3 && total < 3) ? left <= 0.5 : (left <= cue.sec && left > cue.sec - 1.5);
+    if (!hit) continue;
+    fired.add(cue.sec);
+    restVoiceSay(cue.say);
+  }
+  if (left <= 0) restVoiceComplete();
+}
+function restVoiceFollow(st) {
+  if (!voiceCuesOn()) return;
+  if (!st || st.phase !== 'work' || !st.restEnd) return;
+  if ((st.restEnd - Date.now()) / 1000 <= 0) return;
+  if (restVoiceState && restVoiceState.end === st.restEnd) { restVoicePaused = !!st.pausedAt; return; }
+  restVoiceArm(st.restTotal || Math.max(1, (st.restEnd - Date.now()) / 1000), st.restEnd);
+  restVoicePaused = !!st.pausedAt;
+}
+function renderVoiceCuesCard() {
+  const el = document.getElementById('voice-cues-card'); if (!el) return;
+  const on = voiceCuesOn();
+  el.innerHTML = `<button type="button" onclick="toggleVoiceCues()" style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;gap:12px;margin-bottom:14px;text-align:left;color:inherit;cursor:pointer">
+    <div style="flex:1;min-width:0">
+      <div style="font-weight:700;font-size:14px">Voz en los descansos</div>
+      <div style="color:var(--text-3);font-size:12px;margin-top:2px">One minute, thirty seconds, ten seconds y get ready. Vibra si el teléfono está en silencio.</div>
+    </div>
+    <span style="flex:none;background:${on ? 'var(--accent)' : 'var(--surface-2)'};color:${on ? '#0a0a0a' : 'var(--text-2)'};border-radius:999px;padding:6px 12px;font-weight:800;font-size:12px">${on ? 'Sí' : 'No'}</span>
+  </button>`;
+}
+function toggleVoiceCues() {
+  const next = !voiceCuesOn();
+  localStorage.setItem(VOICE_CUES_KEY, next ? '1' : '0');
+  if (!next) restVoiceDisarm();
+  else restVoicePrime();
+  renderVoiceCuesCard();
+}
 async function tmrKeepAwake(on) {
   try {
     if (on && 'wakeLock' in navigator) tmrWakeLock = await navigator.wakeLock.request('screen');
@@ -4621,6 +4734,7 @@ function sessMount() {
   if (sessTimerId) clearInterval(sessTimerId);
   sessTimerId = setInterval(sessTick, 500);
   const st = sessState();
+  restVoiceFollow(st);
   if (st && st.phase !== 'done') dayPaneGo(1, false);
 }
 function sessUnmount() { if (sessTimerId) { clearInterval(sessTimerId); sessTimerId = null; } }
@@ -4635,14 +4749,21 @@ function sessTick() {
       if (left <= 0) { st.phase = 'work'; st.beep10 = false; sessBeepGo(); ch = true; }
     } else if (st.phase === 'work' && st.restEnd) {
       const left = (st.restEnd - now) / 1000;
-      if (left <= SESSION_WARN_SEC && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
-      if (left <= 0) { st.restEnd = null; st.beep10 = false; sessBeepGo(); ch = true; }
+      restVoiceFollow(st);
+      // Con la voz prendida, "Ten seconds" y "Get ready" ocupan el lugar del beep de 15" y del beep final.
+      if (!voiceCuesOn() && left <= SESSION_WARN_SEC && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
+      if (left <= 0) {
+        st.restEnd = null; st.beep10 = false;
+        if (voiceCuesOn()) restVoiceComplete(); else sessBeepGo();
+        ch = true;
+      }
     }
     if (ch) sessSave(st);
   }
   sessRender();
 }
 function sessStart() {
+  restVoicePrime();
   try { if (!tmrAudio) tmrAudio = new (window.AudioContext || window.webkitAudioContext)(); if (tmrAudio.resume) tmrAudio.resume(); } catch (e) {}
   tmrBeep(660, 90); // desbloquea el audio en iPhone (tiene que salir de un toque)
   tmrKeepAwake(true);
@@ -4658,11 +4779,13 @@ function sessTogglePause() {
     if (st.restEnd) st.restEnd += d;
     if (st.mobEnd) st.mobEnd += d;
     st.pausedAt = null;
-  } else st.pausedAt = Date.now();
+    if (restVoiceState && st.restEnd) { restVoiceState.end = st.restEnd; restVoiceRealign(); }
+    restVoicePaused = false;
+  } else { st.pausedAt = Date.now(); restVoicePaused = true; }
   sessSave(st); sessRender(true);
 }
-function sessAddRest(sec) { const st = sessState(); if (!st || !st.restEnd) return; st.restEnd += sec * 1000; st.restTotal = (st.restTotal || 90) + sec; if ((st.restEnd - Date.now()) / 1000 > SESSION_WARN_SEC) st.beep10 = false; sessSave(st); sessRender(true); }
-function sessSkipRest() { const st = sessState(); if (!st) return; st.restEnd = null; st.beep10 = false; sessSave(st); sessRender(true); }
+function sessAddRest(sec) { const st = sessState(); if (!st || !st.restEnd) return; st.restEnd += sec * 1000; st.restTotal = (st.restTotal || 90) + sec; if ((st.restEnd - Date.now()) / 1000 > SESSION_WARN_SEC) st.beep10 = false; if (restVoiceState) { restVoiceState.end = st.restEnd; restVoiceState.total = st.restTotal; restVoiceRealign(); } else restVoiceArm(st.restTotal, st.restEnd); sessSave(st); sessRender(true); }
+function sessSkipRest() { const st = sessState(); if (!st) return; st.restEnd = null; st.beep10 = false; restVoiceDisarm(); sessSave(st); sessRender(true); }
 function sessSkipExercise() {
   const st = sessState(); const nx = st && sessNext(st); if (!nx) return;
   if (!confirm(`¿Saltear ${sessExName(nx.exId)}?`)) return;
@@ -4674,6 +4797,7 @@ function sessEndNow() {
   const st = sessState(); if (!st) return;
   if (!confirm('¿Terminar el entrenamiento acá?')) return;
   st.phase = 'done'; st.end = Date.now(); st.restEnd = null; st.pausedAt = null;
+  restVoiceDisarm();
   sessSave(st); sessRender(true);
 }
 function sessLogSet() {
@@ -4684,9 +4808,9 @@ function sessLogSet() {
   saveDraft(currentDayTypeId, currentDayDate, currentDraft);
   refreshSetsForExercise(nx.exId); updateExerciseCompletion(nx.exId);
   const after = sessNext(st);
-  if (!after) { st.phase = 'done'; st.end = Date.now(); st.restEnd = null; }
-  else if (after.b === nx.b && after.r === nx.r) st.restEnd = null; // superserie: al compañero sin descanso
-  else { const r = sessRestFor(nx.blk); st.restEnd = Date.now() + r * 1000; st.restTotal = r; st.beep10 = false; }
+  if (!after) { st.phase = 'done'; st.end = Date.now(); st.restEnd = null; restVoiceDisarm(); }
+  else if (after.b === nx.b && after.r === nx.r) { st.restEnd = null; restVoiceDisarm(); } // superserie: al compañero sin descanso
+  else { const r = sessRestFor(nx.blk); st.restEnd = Date.now() + r * 1000; st.restTotal = r; st.beep10 = false; restVoiceArm(r, st.restEnd); restVoicePrime(); }
   sessSave(st); sessRender(true);
 }
 async function sessFinish() {
@@ -4743,7 +4867,7 @@ function sessRender(force) {
         <div style="font-size:13px;color:var(--text-3);font-weight:700;text-transform:uppercase;letter-spacing:.4px">Entrenamiento de hoy</div>
         <div style="font-size:15px;color:var(--text-2);margin:6px 0 16px">${SESSION_MOBILITY_MIN}' de movilidad + ~${Math.round(work)}' de trabajo · ${c.total} series</div>
         <button class="sx-big" onclick="sessStart()">▶ Iniciar entrenamiento</button>
-        <div style="color:var(--text-3);font-size:12px;margin-top:10px">Subí el volumen y sacá el modo silencio: suena 15" antes de cada serie.</div>
+        <div style="color:var(--text-3);font-size:12px;margin-top:10px">En el descanso la voz marca 1 min, 30 s, 10 s y get ready, y vibra si está en silencio. Si la apagás en Ajustes, queda el aviso de 15" antes de cada serie.</div>
       </div><div class="sx-list">${sessBlocksHTML(null, null)}</div>`;
     return;
   }
@@ -5470,6 +5594,7 @@ async function loadGcalState() {
 function renderSettings() {
   loadGcalState().then(renderGcalCard);
   renderGcalCard();
+  renderVoiceCuesCard();
 }
 
 function relTime(iso) {
@@ -5818,6 +5943,7 @@ async function checkForUpdate() {
 }
 
 let hiddenAt = 0;
+document.addEventListener('pointerdown', () => restVoicePrime(), true);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
   // Reabrir la PWA después de 30' = abrirla de nuevo: semana actual (salvo en medio de un entreno)

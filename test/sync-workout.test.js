@@ -257,7 +257,7 @@ test('crea el ejercicio que falta antes de insertar las series', async () => {
   const dom = boot(control);
   try {
     await ready(dom);
-    assert.equal(dom.window.document.getElementById('app-version').textContent, '2026.12.14.1');
+    assert.equal(dom.window.document.getElementById('app-version').textContent, '2026.12.14.2');
     dom.window.eval("DAY_EXERCISES.empuje.push({ id: 'test-only-ex', name: 'Ejercicio solo del plan', sets: 1, reps: '8' })");
     const start = control.calls.length;
     const workout = empujeWorkout('2026-12-11');
