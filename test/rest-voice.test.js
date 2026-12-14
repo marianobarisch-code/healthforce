@@ -143,7 +143,7 @@ test('avisos de voz en el descanso: 90 s, 45 s y cancelar al saltar', async () =
   const fake = installFakes(win);
   try {
     assert.equal(win.eval('voiceCuesOn()'), true, 'la voz arranca prendida');
-    assert.equal(win.document.getElementById('app-version').textContent, '2026.12.14.3');
+    assert.equal(win.document.getElementById('app-version').textContent, '2026.12.14.4');
 
     win.document.dispatchEvent(new win.Event('pointerdown'));
     assert.equal(win.eval('restVoicePrimed'), true, 'el primer toque desbloquea speechSynthesis');

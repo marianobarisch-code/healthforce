@@ -555,7 +555,7 @@
   <div id="gcal-card"></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:18px 0 10px">Entrenamiento</div>
   <div id="voice-cues-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.3</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.4</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -693,8 +693,8 @@ const DAY_TEMPLATES = [
   { type_id: 'free', name: 'Entreno libre', short: 'Libre', desc: 'Armá tus ejercicios desde cero', category: 'strength', weekday: null, muscles: [] },
   { type_id: 'day3', name: 'Legs', short: 'Legs', desc: 'Funcional, no hipertrofia', category: 'strength', weekday: null, legacy: true, muscles: ['Piernas','Glúteos','Pantorrillas'] },
   { type_id: 'natacion', name: 'Swimming', short: 'Swimming', desc: 'Recuperación activa', category: 'cardio_steady', weekday: null, muscles: ['Cardio'] },
-  { type_id: 'padel', name: 'Pádel', short: 'Pádel', desc: 'Intermitente alta intensidad', category: 'sport', weekday: null, muscles: ['Cardio'] },
-  { type_id: 'z2', name: 'Motor', short: 'Motor', desc: 'En zona 132-144 · caminata inclinada 8% o trote suave · alimenta el north star', category: 'cardio_steady', weekday: 2, muscles: ['Cardio'] },
+  { type_id: 'padel', name: 'Pádel', short: 'Pádel', desc: 'Intermitente alta intensidad', category: 'sport', weekday: 2, muscles: ['Cardio'] },
+  { type_id: 'z2', name: 'Motor', short: 'Motor', desc: 'En zona 132-144 · caminata inclinada 8% o trote suave · alimenta el north star', category: 'cardio_steady', weekday: 5, muscles: ['Cardio'] },
   { type_id: 'sprints', name: 'Pasadas HIIT', short: 'Pasadas', desc: 'Fase 2 · vuelve al menú del martes con el timer', category: 'cardio_intervals', weekday: null, muscles: ['Cardio'] },
   { type_id: 'mobility', name: 'Mobility', short: 'Mobility', desc: 'Bonus flotante · caminata + movilidad', category: 'mobility', weekday: null, muscles: [] },
   { type_id: 'rest', name: 'Full Rest', short: 'Rest', desc: 'Descanso completo', category: 'rest', weekday: 7, muscles: [] },
@@ -1023,7 +1023,36 @@ function getExerciseMeta(typeId, exId) {
   const exc = DAY_EXCEPTIONS[(currentDayDate || '') + '|' + typeId];
   return (exc && exc.find(p => p.id === exId)) || (DAY_EXERCISES[typeId] || []).find(p => p.id === exId);
 }
-function todayStr() { return dateToISO(new Date()); }
+// Semana fija. 1 = lunes … 7 = domingo. Un día salteado no corre el resto.
+const WEEKLY_SCHEDULE = {
+  1: 'tiron',    // Upper A
+  2: 'padel',    // pádel, sin gym
+  3: 'empuje',   // Upper B
+  4: 'piernas',  // Lower
+  5: 'z2',        // Zone 2
+  6: 'upper-c',  // Upper C
+  7: 'rest'
+};
+const APP_TZ = 'America/Buenos_Aires';
+function appNow() {
+  try { if (typeof window !== 'undefined' && window.__hfNow) return new Date(window.__hfNow); } catch (e) {}
+  return new Date();
+}
+function baDateStr(date) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: APP_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+  const g = t => parts.find(p => p.type === t).value;
+  return `${g('year')}-${g('month')}-${g('day')}`;
+}
+function weekdayOfISO(ds) {
+  const [y, m, d] = String(ds).slice(0, 10).split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d, 15, 0, 0)).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+function scheduledTypeId(wdOrDate) {
+  const wd = typeof wdOrDate === 'number' ? wdOrDate : weekdayOfISO(wdOrDate);
+  return WEEKLY_SCHEDULE[wd] || null;
+}
+function todayStr() { return baDateStr(appNow()); }
 function dateToISO(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -1031,15 +1060,27 @@ function dateToISO(d) {
   return `${y}-${m}-${day}`;
 }
 function getWeekStart(d) {
-  const dt = new Date(d);
-  const day = dt.getDay() === 0 ? 7 : dt.getDay();
-  dt.setDate(dt.getDate() - day + 1);
-  dt.setHours(0,0,0,0);
-  return dt;
+  const iso = d instanceof Date ? baDateStr(d) : String(d).slice(0, 10);
+  const mon = addDaysISO(iso, 1 - weekdayOfISO(iso));
+  const [y, m, day] = mon.split('-').map(Number);
+  return new Date(y, m - 1, day, 12, 0, 0);
 }
-function getWeekday(d) { const dt = new Date(d); return dt.getDay() === 0 ? 7 : dt.getDay(); }
+function getWeekday(d) {
+  if (typeof d === 'string') return weekdayOfISO(d);
+  if (d instanceof Date) {
+    // Instante real (ahora): día civil en Buenos Aires, no el del huso del dispositivo.
+    const wd = new Intl.DateTimeFormat('en-US', { timeZone: APP_TZ, weekday: 'short' }).format(d);
+    return { Sun: 7, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[wd];
+  }
+  return weekdayOfISO(baDateStr(new Date(d)));
+}
 function dayShortName(weekday) { return ['LUN','MAR','MIE','JUE','VIE','SAB','DOM'][weekday-1]; }
-function templatesForWeekday(weekday) { return DAY_TEMPLATES.filter(t => t.weekday === weekday); }
+function templatesForWeekday(weekday) {
+  const id = scheduledTypeId(weekday);
+  if (!id) return [];
+  const t = DAY_TEMPLATES.find(tp => tp.type_id === id);
+  return t ? [t] : [];
+}
 function workoutsForDate(dateStr) { return loadWorkouts().filter(w => w.date === dateStr); }
 function workoutForTypeAndDate(typeId, dateStr) { return loadWorkouts().find(w => w.type_id === typeId && w.date === dateStr); }
 function workoutsThisWeek() {
@@ -1796,7 +1837,7 @@ function showLogTrainingModal() {
   document.getElementById('log-date').value = ds;
   const plan = getDayPlan(ds);
   if (plan.length) sel.value = plan[0];
-  else { const tpls = templatesForWeekday(getWeekday(new Date(ds + 'T00:00:00'))); if (tpls.length) sel.value = tpls[0].type_id; }
+  else { const tpls = templatesForWeekday(weekdayOfISO(ds)); if (tpls.length && tpls[0].category !== 'rest') sel.value = tpls[0].type_id; }
   document.getElementById('modal-log-training').classList.add('open');
 }
 function confirmLogTraining() {
@@ -1900,7 +1941,7 @@ const UPPER_TYPES = new Set(['upper-a','upper-b','day1','day2','day4']);
 const CATEGORY_LABELS = { strength: 'Gym', cardio_intervals: 'Cardio', cardio_steady: 'Cardio', sport: 'Deporte', mobility: 'Movilidad', rest: 'Descanso' };
 
 // Planned activities per weekday (1=Mon..7=Sun) from DAY_TEMPLATES
-function plannedForWeekday(wd) { return DAY_TEMPLATES.filter(t => t.weekday === wd); }
+function plannedForWeekday(wd) { return templatesForWeekday(wd).filter(t => t.category !== 'rest'); }
 
 // Get what was actually done on a specific date
 function actualForDate(dateStr) {
@@ -1913,10 +1954,9 @@ function actualForDate(dateStr) {
 
 // Build week plan: for each day, what was done (past/today) + what's suggested (today pending / future)
 function buildWeekPlan() {
-  const today = new Date();
-  const todayWd = getWeekday(today);
   const todayDate = todayStr();
-  const ws = getWeekStart(today);
+  const todayWd = weekdayOfISO(todayDate);
+  const ws = getWeekStart(appNow());
   const allWorkouts = loadWorkouts();
 
   // Collect what was done each day this week
@@ -2029,26 +2069,9 @@ function buildWeekPlan() {
     });
   });
 
-  // Second pass: distribute remaining activities to best available day
-  const stillRemaining = [...remaining];
-  stillRemaining.forEach(typeId => {
-    let bestDay = null, bestScore = 999;
-    futureDaysOnly.forEach(day => {
-      // Don't overload: max 2 suggestions per day
-      if (day.suggestions.length >= 2) return;
-      const s = scoreFit(typeId, day.wd - 1);
-      if (s < bestScore) { bestScore = s; bestDay = day; }
-    });
-    if (bestDay) {
-      bestDay.suggestions.push(typeId);
-      const idx = remaining.indexOf(typeId);
-      if (idx >= 0) remaining.splice(idx, 1);
-    }
-  });
-
-  // Mark rest days: future days with no suggestions and nothing planned
+  // Un día que no se hizo no se reasigna: cada fecha conserva WEEKLY_SCHEDULE.
   futureDaysOnly.forEach(day => {
-    if (day.suggestions.length === 0) day.isRest = true;
+    if (day.suggestions.length === 0 && scheduledTypeId(day.wd) === 'rest') day.isRest = true;
   });
 
   return weekDays;
@@ -2069,8 +2092,7 @@ function viewDateObj() { return new Date((viewDate || todayStr()) + 'T00:00:00')
 function capFirst(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 function dateLabel(dateStr) {
   if (dateStr === todayStr()) return 'Hoy';
-  const y = new Date(); y.setDate(y.getDate() - 1);
-  if (dateStr === dateToISO(y)) return 'Ayer';
+  if (dateStr === addDaysISO(todayStr(), -1)) return 'Ayer';
   return capFirst(new Date(dateStr + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'short' }));
 }
 function dayTitle(dateStr) {
@@ -2152,7 +2174,7 @@ function renderDateBar() {
 function dayItems(ds) {
   const mk = (id, done) => { const t = DAY_TEMPLATES.find(tp => tp.type_id === id); return { type_id: id, name: t ? t.name : id, category: t ? t.category : '', done }; };
   const doneIds = [...new Set(workoutsForDate(ds).map(w => w.type_id))];
-  const planIds = ds < todayStr() ? [] : getDayPlan(ds); // pasado: solo lo que se hizo
+  const planIds = getDayPlan(ds);
   return [...doneIds.map(id => mk(id, true)), ...planIds.filter(id => !doneIds.includes(id)).map(id => mk(id, false))];
 }
 
@@ -2167,7 +2189,7 @@ function renderHomeWeek() {
     const all = dayItems(ds);
     const done = all.filter(a => a.done), pending = all.filter(a => !a.done);
     const shown = isPast && done.length ? done : all; // pasado: manda lo que se hizo
-    const name = shown.length ? shown.map(a => a.name).join(' + ') : (isPast ? 'Sin entrenar' : 'Descanso');
+    const name = shown.length ? shown.map(a => a.name).join(' + ') : (scheduledTypeId(ds) === 'rest' ? 'Descanso' : (isPast ? 'Sin entrenar' : 'Descanso'));
     const status = !shown.length ? '' : (done.length && (isPast || !pending.length)) ? '✓ Hecho' : isPast ? 'No realizado' : isToday ? 'Pendiente' : '';
     const photo = workoutPhoto(shown.length ? shown[0].type_id : 'rest');
     html += `<button type="button" class="wk-card${isToday ? ' today' : ''}${status === '✓ Hecho' ? ' done' : ''}" onclick="pickDay('${ds}')">
@@ -2379,10 +2401,8 @@ function renderHome() {
 }
 
 function openToday() {
-  const head = getDayPlan(todayStr())[0] || queueHead();
+  const head = getDayPlan(todayStr())[0] || scheduledTypeId(todayStr());
   if (head) { openDay(head, todayStr()); return; }
-  const tpls = templatesForWeekday(getWeekday(new Date()));
-  if (tpls.length) openDay(tpls[0].type_id, todayStr());
 }
 
 function openDay(typeId, dateStr) {
@@ -4334,7 +4354,7 @@ const QUEUE_PRIORITY = ['tiron', 'piernas', 'empuje', 'z2', 'upper-c'];
 const QUEUE_COVERS = { padel: 'z2', natacion: 'z2', sprints: 'z2' };
 const QUEUE_FREE_WEEKDAYS = new Set([5]); // viernes: la cola lo saltea (día libre por diseño)
 const QUEUE_START = '2026-07-27'; // lunes en que arrancó la cola (antes no hay avisos)
-function mondayOf(ds) { const d = new Date(ds + 'T00:00:00'); d.setDate(d.getDate() - (getWeekday(d) - 1)); return dateToISO(d); }
+function mondayOf(ds) { return addDaysISO(ds, 1 - weekdayOfISO(ds)); }
 function addDaysISO(ds, n) { const d = new Date(ds + 'T00:00:00'); d.setDate(d.getDate() + n); return dateToISO(d); }
 function weekLoggedTypes(monday) {
   const end = addDaysISO(monday, 6);
@@ -4389,7 +4409,10 @@ function queuePending() {
   }
   return pending;
 }
-function queueHead() { const p = queuePending(); return p.length ? p[0] : null; }
+function queueHead() {
+  const id = scheduledTypeId(todayStr());
+  return id && id !== 'rest' ? id : null;
+}
 function weekNoticeHTML() {
   const m = mondayOf(todayStr());
   const prevM = addDaysISO(m, -7);
@@ -4410,38 +4433,16 @@ function weekNoticeHTML() {
   </div>`;
 }
 
-// Plan del día: override por fecha (hf_plan_<fecha>) > cola (semana actual) > split por weekday
+// Plan del día: override manual (hf_plan_<fecha>) > día especial > WEEKLY_SCHEDULE.
+// No usa la cola: saltar un entreno no mueve los días siguientes.
 function planKey(ds) { return 'hf_plan_' + ds; }
 function getDayPlan(ds) {
   const ov = getPlanOverride(ds);
   if (ov) return ov;
   if (DAY_PLAN_FORCE[ds] && !workoutsForDate(ds).some(w => DAY_PLAN_FORCE[ds].includes(w.type_id))) return DAY_PLAN_FORCE[ds];
-  const today = todayStr();
-  if (mondayOf(ds) === mondayOf(today) && ds >= today) {
-    const wdDs = getWeekday(new Date(ds + 'T00:00:00'));
-    if (wdDs === 7) return [];
-    const consumed = todayConsumed();
-    if (ds === today && consumed) return [];
-    const pending = queuePending();
-    // Días que reparte la app: de hoy al sábado, sin los que elegiste a mano ni hoy si ya entrenaste.
-    // Viernes libre por diseño, salvo que la semana venga atrasada.
-    const isAuto = (d, behind) => {
-      const w = getWeekday(new Date(d + 'T00:00:00'));
-      if (w === 7 || (QUEUE_FREE_WEEKDAYS.has(w) && !behind)) return false;
-      if (d === today && consumed) return false;
-      return !getPlanOverride(d);
-    };
-    let avail = 0;
-    for (let x = today; mondayOf(x) === mondayOf(today); x = addDaysISO(x, 1)) if (isAuto(x, false)) avail++;
-    const behind = pending.length > avail;
-    if (!isAuto(ds, behind)) return [];
-    let idx = 0;
-    for (let d = today; d < ds; d = addDaysISO(d, 1)) if (isAuto(d, behind)) idx++;
-    return pending[idx] ? [pending[idx]] : [];
-  }
-  if (ds < today) return []; // pasado: se muestra solo lo logueado (lo salteado lo cubre el aviso del lunes)
-  const wd = getWeekday(new Date(ds + 'T00:00:00'));
-  return templatesForWeekday(wd).filter(t => t.category !== 'rest').map(t => t.type_id);
+  const id = scheduledTypeId(ds);
+  if (!id || id === 'rest') return [];
+  return [id];
 }
 function setDayPlan(ds, typeIds) { localStorage.setItem(planKey(ds), JSON.stringify(typeIds)); }
 
@@ -5168,7 +5169,7 @@ function paceRender() {
 
 // ── Coach semanal (domingo y lunes) ──
 function weeklyCoachHTML() {
-  const wd = getWeekday(new Date());
+  const wd = weekdayOfISO(todayStr());
   if (wd !== 7 && wd !== 1) return '';
   const m = wd === 7 ? mondayOf(todayStr()) : addDaysISO(mondayOf(todayStr()), -7);
   if (m < QUEUE_START || localStorage.getItem('hf_coach_' + m) === '1') return '';
