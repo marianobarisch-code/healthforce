@@ -553,7 +553,7 @@
   <div class="header"><h1>Ajustes</h1></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Conexiones</div>
   <div id="gcal-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.11.3</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.1</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -1382,8 +1382,12 @@ async function syncFromServer() {
       .select('*, workout_sets(*), cardio_metrics(*)')
       .order('date', { ascending: false });
     if (wErr) throw wErr;
-    const localWorkouts = (wks || []).map(mapServerToLocal);
     const localPending = loadWorkouts().filter(w => w._synced === false);
+    const pendingIds = new Set(localPending.map(w => w.server_id).filter(Boolean));
+    const pendingDays = new Set(localPending.map(w => w.type_id + '|' + w.date));
+    const localWorkouts = (wks || []).map(mapServerToLocal).filter(w =>
+      !pendingIds.has(w.server_id) && !pendingDays.has(w.type_id + '|' + w.date)
+    );
     saveWorkouts([...localWorkouts, ...localPending]);
     await pullUserExercises();
   } catch (e) {
@@ -1425,16 +1429,27 @@ async function pushUserExercise(ex) {
   } catch (e) { console.warn('pushUserExercise:', e.message); return false; }
 }
 
+function workoutNeedsSync(w) {
+  if (!w || w._synced === true) return false;
+  if (w._synced === false) return true;
+  return !w.server_id;
+}
+
 async function retryPendingSyncs() {
   const all = loadWorkouts();
-  // Reintentar cualquier workout que no esté confirmado en el servidor (sin server_id),
-  // no solo los marcados _synced:false (cubre workouts viejos sin la marca).
-  const pending = all.filter(w => !w.server_id && w._synced !== true);
+  // _synced:false aunque ya tenga server_id: el id es estable y el reintento
+  // actualiza ESA fila, no crea otra. También entran los viejos sin marca.
+  const pending = all.filter(workoutNeedsSync);
+  let failed = 0;
   for (const w of pending) {
     try {
       const newId = await pushWorkoutToServer(w);
       w.server_id = newId; w._synced = true;
-    } catch (e) { console.warn('retry workout failed:', e.message); }
+    } catch (e) {
+      w._synced = false;
+      failed++;
+      console.warn('retry workout failed:', e.message || e);
+    }
   }
   saveWorkouts(all);
 
@@ -1445,6 +1460,7 @@ async function retryPendingSyncs() {
     if (ok) ex._synced = true;
   }
   saveUserExercises(exs);
+  return failed;
 }
 
 function mapServerToLocal(sw) {
@@ -1475,20 +1491,184 @@ function mapServerToLocal(sw) {
   return local;
 }
 
+function newServerId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+function isUniqueViolation(error) {
+  if (!error) return false;
+  if (String(error.code) === '23505') return true;
+  const msg = (error.message || '').toLowerCase();
+  return msg.includes('duplicate key') || msg.includes('already exists');
+}
+
+function prescriptionById(exId) {
+  const lists = Object.values(DAY_EXERCISES).concat(Object.values(DAY_EXCEPTIONS));
+  for (const list of lists) {
+    const hit = (list || []).find(p => p.id === exId);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function exerciseSyncInfo(exId) {
+  const known = findExercise(exId);
+  const prescribed = prescriptionById(exId);
+  let primary = (known && known.primary) || '';
+  if (!primary) {
+    for (const g of MUSCLE_GROUPS) {
+      if (!g.isCardio && g.exercises.includes(exId)) { primary = g.name; break; }
+    }
+  }
+  return {
+    id: exId,
+    name: (known && known.name) || (prescribed && prescribed.name) || exId,
+    primary: primary || 'Otro',
+    secondary: (known && known.secondary) || []
+  };
+}
+
+// Id estable ANTES del request: un reintento (o un crash a mitad) reusa la misma fila.
+function claimServerId(localWorkout) {
+  if (!localWorkout.server_id) localWorkout.server_id = newServerId();
+  const all = loadWorkouts();
+  const idx = all.findIndex(w => w._synced !== true && w.type_id === localWorkout.type_id && w.date === localWorkout.date);
+  if (idx >= 0) {
+    all[idx].server_id = localWorkout.server_id;
+    all[idx]._synced = false;
+    saveWorkouts(all);
+  }
+  return localWorkout.server_id;
+}
+
+async function ensureExercisesForSets(exIds) {
+  const ids = [...new Set(exIds.filter(Boolean))];
+  if (!ids.length) return;
+  if (!currentSession || !currentSession.user) throw new Error('Sin sesión');
+  const { data, error } = await sb.from('exercises').select('id').in('id', ids);
+  if (error) throw error;
+  const have = new Set((data || []).map(e => e.id));
+  for (const exId of ids) {
+    if (have.has(exId)) continue;
+    const info = exerciseSyncInfo(exId);
+    const row = {
+      id: exId,
+      name: info.name,
+      muscle_group: info.primary || 'Otro',
+      secondary_muscles: info.secondary || [],
+      user_id: currentSession.user.id
+    };
+    if (EXERCISE_EQUIPMENT[exId]) row.equipment = EXERCISE_EQUIPMENT[exId];
+    const { error: insErr } = await sb.from('exercises').insert(row);
+    // 23505: ya existe (aunque RLS no lo deje ver). El FK igual lo acepta.
+    if (insErr && !isUniqueViolation(insErr)) throw insErr;
+    have.add(exId);
+  }
+}
+
+async function saveWorkoutRow(row) {
+  const inserted = await sb.from('workouts').insert(row).select().single();
+  if (!inserted.error) return { workout: inserted.data, created: true };
+  if (!isUniqueViolation(inserted.error)) throw inserted.error;
+  const updated = await sb.from('workouts').update({
+    type_id: row.type_id,
+    date: row.date,
+    notes: row.notes,
+    duration_minutes: row.duration_minutes
+  }).eq('id', row.id).select().single();
+  if (updated.error) throw updated.error;
+  return { workout: updated.data, created: false };
+}
+
+function setRowForInsert(s) {
+  return {
+    id: s.id, workout_id: s.workout_id, exercise_id: s.exercise_id, set_number: s.set_number,
+    weight_kg: s.weight_kg, reps: s.reps, rpe: s.rpe,
+    rest_seconds: s.rest_seconds ?? null, notes: s.notes ?? null
+  };
+}
+
+async function replaceWorkoutSets(workoutId, setsToInsert) {
+  const { data: oldSets, error: oldErr } = await sb.from('workout_sets').select('*').eq('workout_id', workoutId);
+  if (oldErr) throw oldErr;
+  const previous = oldSets || [];
+  if (previous.length) {
+    const { error: delErr } = await sb.from('workout_sets').delete().eq('workout_id', workoutId);
+    if (delErr) throw delErr;
+  }
+  if (!setsToInsert.length) return;
+  const { error } = await sb.from('workout_sets').insert(setsToInsert);
+  if (error) {
+    if (previous.length) {
+      const { error: rErr } = await sb.from('workout_sets').insert(previous.map(setRowForInsert));
+      if (rErr) console.warn('No pude restaurar las series:', rErr.message || rErr);
+    }
+    throw error;
+  }
+}
+
+async function replaceCardioMetrics(workoutId, localWorkout) {
+  const { data: oldRows, error: oldErr } = await sb.from('cardio_metrics').select('*').eq('workout_id', workoutId);
+  if (oldErr) throw oldErr;
+  const previous = oldRows || [];
+  if (previous.length) {
+    const { error: delErr } = await sb.from('cardio_metrics').delete().eq('workout_id', workoutId);
+    if (delErr) throw delErr;
+  }
+  let paceKmh = null;
+  if (localWorkout.avg_pace && Number(localWorkout.avg_pace) > 0) {
+    paceKmh = Math.round((60 / Number(localWorkout.avg_pace)) * 10) / 10;
+  }
+  const { error } = await sb.from('cardio_metrics').insert({
+    workout_id: workoutId,
+    velocity_kmh: localWorkout.velocity ? Number(localWorkout.velocity) : null,
+    rounds_completed: localWorkout.rounds_completed ? Number(localWorkout.rounds_completed) : null,
+    series_completed: localWorkout.series_completed ? Number(localWorkout.series_completed) : null,
+    duration_min: localWorkout.duration ? Math.round(Number(localWorkout.duration)) : null,
+    avg_pace_kmh: paceKmh,
+    distance_km: localWorkout.distance ? Number(localWorkout.distance) : null,
+    rpe: localWorkout.rpe ? Math.round(Number(localWorkout.rpe)) : null,
+    notes: localWorkout.notes || null
+  });
+  if (error) {
+    if (previous.length) {
+      const { error: rErr } = await sb.from('cardio_metrics').insert(previous.map(c => ({
+        id: c.id, workout_id: c.workout_id, velocity_kmh: c.velocity_kmh,
+        rounds_planned: c.rounds_planned, rounds_completed: c.rounds_completed,
+        series_planned: c.series_planned, series_completed: c.series_completed,
+        duration_min: c.duration_min, avg_pace_kmh: c.avg_pace_kmh,
+        distance_km: c.distance_km, rpe: c.rpe, notes: c.notes
+      })));
+      if (rErr) console.warn('No pude restaurar el cardio:', rErr.message || rErr);
+    }
+    throw error;
+  }
+}
+
+// Huérfanos vacíos del mismo día (el fallo del 11/12 dejó filas sin series y cada reintento sumaba otra).
+async function deleteEmptyDuplicateWorkouts(keepId, typeId, date) {
+  const { data, error } = await sb.from('workouts').select('id, workout_sets(id), cardio_metrics(id)').eq('type_id', typeId).eq('date', date);
+  if (error || !data) {
+    if (error) console.warn('No pude buscar entrenos duplicados:', error.message || error);
+    return;
+  }
+  const extra = data.filter(r => r.id && r.id !== keepId && (!r.workout_sets || !r.workout_sets.length) && (!r.cardio_metrics || !r.cardio_metrics.length)).map(r => r.id);
+  if (!extra.length) return;
+  const { error: delErr } = await sb.from('workouts').delete().in('id', extra);
+  if (delErr) console.warn('No pude borrar entrenos vacíos duplicados:', delErr.message || delErr);
+}
+
 async function pushWorkoutToServer(localWorkout) {
   const tpl = DAY_TEMPLATES.find(t => t.type_id === localWorkout.type_id);
   if (!tpl) throw new Error('Tipo desconocido');
-  if (localWorkout.server_id) {
-    await sb.from('workouts').delete().eq('id', localWorkout.server_id);
-  }
-  const { data: w, error: wErr } = await sb.from('workouts').insert({
-    type_id: localWorkout.type_id, date: localWorkout.date, notes: localWorkout.notes || null,
-    duration_minutes: localWorkout.duration_minutes ? Math.round(Number(localWorkout.duration_minutes)) : null
-  }).select().single();
-  if (wErr) throw wErr;
+  const id = claimServerId(localWorkout);
 
+  const setsToInsert = [];
   if (tpl.category === 'strength') {
-    const setsToInsert = [];
     const order = localWorkout.exercise_order || Object.keys(localWorkout.sets || {});
     order.forEach(exId => {
       const sets = (localWorkout.sets || {})[exId] || [];
@@ -1496,7 +1676,7 @@ async function pushWorkoutToServer(localWorkout) {
         const hasData = (s.weight !== '' && s.weight != null) || (s.reps !== '' && s.reps != null);
         if (hasData) {
           setsToInsert.push({
-            workout_id: w.id, exercise_id: exId, set_number: s.set_number,
+            workout_id: id, exercise_id: exId, set_number: s.set_number,
             weight_kg: s.weight === '' || s.weight == null ? null : Number(s.weight),
             reps: s.reps === '' || s.reps == null ? null : Number(s.reps),
             rpe: s.rpe === '' || s.rpe == null ? null : Number(s.rpe)
@@ -1504,30 +1684,39 @@ async function pushWorkoutToServer(localWorkout) {
         }
       });
     });
-    if (setsToInsert.length) {
-      const { error } = await sb.from('workout_sets').insert(setsToInsert);
-      if (error) throw error;
-    }
-  } else {
-    // Convert pace from min/km to km/h for DB
-    let paceKmh = null;
-    if (localWorkout.avg_pace && Number(localWorkout.avg_pace) > 0) {
-      paceKmh = Math.round((60 / Number(localWorkout.avg_pace)) * 10) / 10;
-    }
-    const { error } = await sb.from('cardio_metrics').insert({
-      workout_id: w.id,
-      velocity_kmh: localWorkout.velocity ? Number(localWorkout.velocity) : null,
-      rounds_completed: localWorkout.rounds_completed ? Number(localWorkout.rounds_completed) : null,
-      series_completed: localWorkout.series_completed ? Number(localWorkout.series_completed) : null,
-      duration_min: localWorkout.duration ? Math.round(Number(localWorkout.duration)) : null,
-      avg_pace_kmh: paceKmh,
-      distance_km: localWorkout.distance ? Number(localWorkout.distance) : null,
-      rpe: localWorkout.rpe ? Math.round(Number(localWorkout.rpe)) : null,
-      notes: localWorkout.notes || null
-    });
-    if (error) throw error;
+    // Antes de crear el entreno: si esto falla, no queda una fila vacía.
+    await ensureExercisesForSets(setsToInsert.map(s => s.exercise_id));
   }
-  return w.id;
+
+  const row = {
+    id,
+    type_id: localWorkout.type_id,
+    date: localWorkout.date,
+    notes: localWorkout.notes || null,
+    duration_minutes: localWorkout.duration_minutes ? Math.round(Number(localWorkout.duration_minutes)) : null
+  };
+
+  let created = false;
+  let workoutId = id;
+  try {
+    const saved = await saveWorkoutRow(row);
+    created = saved.created;
+    workoutId = (saved.workout && saved.workout.id) || id;
+    if (tpl.category === 'strength') {
+      setsToInsert.forEach(s => { s.workout_id = workoutId; });
+      await replaceWorkoutSets(workoutId, setsToInsert);
+    } else {
+      await replaceCardioMetrics(workoutId, localWorkout);
+    }
+  } catch (e) {
+    if (created) {
+      const { error: delErr } = await sb.from('workouts').delete().eq('id', workoutId);
+      if (delErr) console.warn('Quedó un entreno sin series:', delErr.message || delErr);
+    }
+    throw e;
+  }
+  await deleteEmptyDuplicateWorkouts(workoutId, localWorkout.type_id, localWorkout.date);
+  return workoutId;
 }
 
 // =============== UI ===============
@@ -2959,11 +3148,11 @@ async function finishWorkout() {
     filtered = workouts.filter(w => !(w.type_id === currentDraft.type_id && w.date === currentDraft.date));
   }
 
-  const completed = { ...currentDraft, completed_at: new Date().toISOString() };
+  const completed = { ...currentDraft, completed_at: new Date().toISOString(), _synced: false };
+  if (!completed.server_id) completed.server_id = newServerId();
   filtered.push(completed);
   saveWorkouts(filtered);
   clearDraft(currentDayTypeId, currentDayDate);
-  toast('¡Entrenamiento guardado!');
   showSyncIndicator(true);
   try {
     const newId = await pushWorkoutToServer(completed);
@@ -2971,6 +3160,7 @@ async function finishWorkout() {
     const ws2 = loadWorkouts().filter(w => !(w.type_id === completed.type_id && w.date === completed.date));
     ws2.push(completed);
     saveWorkouts(ws2);
+    toast('¡Entrenamiento guardado!');
   } catch (e) {
     console.error('Push workout failed:', e);
     completed._synced = false;
@@ -5555,13 +5745,16 @@ async function manualSync() {
   if (!currentSession) { toast('Iniciá sesión primero', true); return; }
   showSyncIndicator(true);
   try {
-    await retryPendingSyncs();
+    const failed = await retryPendingSyncs();
     await syncFromServer();
     await syncNutritionStepsFromCloud();
     await loadWhoopReview();
     if (currentScreen === 'home' || currentScreen === 'training' || currentScreen === 'nutrition') renderHome();
-    toast('Sincronizado ✓');
+    const stillPending = loadWorkouts().some(workoutNeedsSync);
+    if (failed || stillPending) toast('Sync falló — reintentaremos al volver', true);
+    else toast('Sincronizado ✓');
   } catch (e) {
+    if (currentScreen === 'home' || currentScreen === 'training' || currentScreen === 'nutrition') renderHome();
     toast('Sync falló: ' + (e.message || 'error'), true);
   } finally { showSyncIndicator(false); }
 }
@@ -5569,9 +5762,10 @@ async function manualSync() {
 function renderSyncStatus() {
   const el = document.getElementById('sync-status'); if (!el) return;
   if (!currentSession) { el.innerHTML = ''; return; }
-  const pending = loadWorkouts().filter(w => !w.server_id).length;
+  const pendingList = loadWorkouts().filter(workoutNeedsSync);
+  const pending = pendingList.length;
   if (pending > 0) {
-    el.innerHTML = `<div onclick="manualSync()" style="display:flex;align-items:center;gap:10px;background:rgba(239,68,68,.12);border:1px solid var(--danger);border-radius:var(--radius-sm);padding:11px 14px;margin-bottom:14px;cursor:pointer">
+    el.innerHTML = `<div id="sync-failure-banner" onclick="manualSync()" style="display:flex;align-items:center;gap:10px;background:rgba(239,68,68,.12);border:1px solid var(--danger);border-radius:var(--radius-sm);padding:11px 14px;margin-bottom:14px;cursor:pointer">
       <span style="font-size:18px">⚠️</span>
       <div style="flex:1;min-width:0">
         <div style="color:var(--danger);font-weight:700;font-size:13px">${pending} entreno${pending > 1 ? 's' : ''} sin guardar en la nube</div>
