@@ -1,0 +1,10 @@
+{
+  "name": "healthforce",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/sync-workout.test.js test/rest-voice.test.js test/logging.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

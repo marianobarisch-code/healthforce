@@ -553,7 +553,9 @@
   <div class="header"><h1>Ajustes</h1></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Conexiones</div>
   <div id="gcal-card"></div>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.11.3</strong></div>
+  <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:18px 0 10px">Entrenamiento</div>
+  <div id="voice-cues-card"></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.14.3</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -1070,6 +1072,39 @@ function getNextWeight(weight, exId) {
   return Math.round(next * 2) / 2; // redondeo a 0.5
 }
 
+function parseLoggedNumber(raw) {
+  if (raw == null || raw === '') return '';
+  const n = Number(String(raw).trim().replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : '';
+}
+function applyWeightForward(sets, idx) {
+  if (!sets || !sets[idx]) return;
+  const value = sets[idx].weight;
+  for (let i = idx + 1; i < sets.length; i++) {
+    if (sets[i].done) continue;
+    sets[i].weight = value;
+  }
+}
+function exerciseNoteText(workout, exId) {
+  const map = (workout && workout.exercise_notes) || {};
+  const direct = map[exId];
+  if (direct != null && String(direct).trim()) return String(direct).trim();
+  const sets = (workout && workout.sets && workout.sets[exId]) || [];
+  const hit = sets.find(s => s && s.note && String(s.note).trim());
+  return hit ? String(hit.note).trim() : '';
+}
+function escAttr(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+function lastTimeReference(exId, beforeDateStr) {
+  const last = getLastSessionForExercise(exId, beforeDateStr);
+  if (!last) return '';
+  const ago = daysAgo(last.date);
+  const when = ago <= 0 ? 'hoy' : ago === 1 ? 'hace 1 día' : `hace ${ago} días`;
+  const sets = (last.sets[exId] || []).filter(s => s.weight !== '' && s.weight != null && s.reps !== '' && s.reps != null);
+  const bits = sets.map(s => `${s.weight}×${s.reps}`).join(' · ');
+  return bits ? `Última ${when} · ${bits}` : `Última ${when}`;
+}
 function getLastSessionForExercise(exId, beforeDateStr) {
   const ws = loadWorkouts()
     .filter(w => w.sets && w.sets[exId] && w.sets[exId].some(s => s.weight && s.reps))
@@ -1382,8 +1417,12 @@ async function syncFromServer() {
       .select('*, workout_sets(*), cardio_metrics(*)')
       .order('date', { ascending: false });
     if (wErr) throw wErr;
-    const localWorkouts = (wks || []).map(mapServerToLocal);
     const localPending = loadWorkouts().filter(w => w._synced === false);
+    const pendingIds = new Set(localPending.map(w => w.server_id).filter(Boolean));
+    const pendingDays = new Set(localPending.map(w => w.type_id + '|' + w.date));
+    const localWorkouts = (wks || []).map(mapServerToLocal).filter(w =>
+      !pendingIds.has(w.server_id) && !pendingDays.has(w.type_id + '|' + w.date)
+    );
     saveWorkouts([...localWorkouts, ...localPending]);
     await pullUserExercises();
   } catch (e) {
@@ -1425,16 +1464,27 @@ async function pushUserExercise(ex) {
   } catch (e) { console.warn('pushUserExercise:', e.message); return false; }
 }
 
+function workoutNeedsSync(w) {
+  if (!w || w._synced === true) return false;
+  if (w._synced === false) return true;
+  return !w.server_id;
+}
+
 async function retryPendingSyncs() {
   const all = loadWorkouts();
-  // Reintentar cualquier workout que no esté confirmado en el servidor (sin server_id),
-  // no solo los marcados _synced:false (cubre workouts viejos sin la marca).
-  const pending = all.filter(w => !w.server_id && w._synced !== true);
+  // _synced:false aunque ya tenga server_id: el id es estable y el reintento
+  // actualiza ESA fila, no crea otra. También entran los viejos sin marca.
+  const pending = all.filter(workoutNeedsSync);
+  let failed = 0;
   for (const w of pending) {
     try {
       const newId = await pushWorkoutToServer(w);
       w.server_id = newId; w._synced = true;
-    } catch (e) { console.warn('retry workout failed:', e.message); }
+    } catch (e) {
+      w._synced = false;
+      failed++;
+      console.warn('retry workout failed:', e.message || e);
+    }
   }
   saveWorkouts(all);
 
@@ -1445,6 +1495,7 @@ async function retryPendingSyncs() {
     if (ok) ex._synced = true;
   }
   saveUserExercises(exs);
+  return failed;
 }
 
 function mapServerToLocal(sw) {
@@ -1454,7 +1505,11 @@ function mapServerToLocal(sw) {
     const sortedSets = sw.workout_sets.slice().sort((a,b) => a.set_number - b.set_number);
     sortedSets.forEach(s => {
       if (!local.sets[s.exercise_id]) { local.sets[s.exercise_id] = []; local.exercise_order.push(s.exercise_id); }
-      local.sets[s.exercise_id].push({ set_number: s.set_number, weight: s.weight_kg, reps: s.reps, rpe: s.rpe });
+      local.sets[s.exercise_id].push({ set_number: s.set_number, weight: s.weight_kg, reps: s.reps, rpe: s.rpe, note: s.notes || '' });
+      if (s.notes && String(s.notes).trim()) {
+        local.exercise_notes = local.exercise_notes || {};
+        if (!local.exercise_notes[s.exercise_id]) local.exercise_notes[s.exercise_id] = String(s.notes).trim();
+      }
     });
   }
   if (sw.cardio_metrics && sw.cardio_metrics.length) {
@@ -1475,20 +1530,189 @@ function mapServerToLocal(sw) {
   return local;
 }
 
+function newServerId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+function isUniqueViolation(error) {
+  if (!error) return false;
+  if (String(error.code) === '23505') return true;
+  const msg = (error.message || '').toLowerCase();
+  return msg.includes('duplicate key') || msg.includes('already exists');
+}
+
+function prescriptionById(exId) {
+  const lists = Object.values(DAY_EXERCISES).concat(Object.values(DAY_EXCEPTIONS));
+  for (const list of lists) {
+    const hit = (list || []).find(p => p.id === exId);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function exerciseSyncInfo(exId) {
+  const known = findExercise(exId);
+  const prescribed = prescriptionById(exId);
+  let primary = (known && known.primary) || '';
+  if (!primary) {
+    for (const g of MUSCLE_GROUPS) {
+      if (!g.isCardio && g.exercises.includes(exId)) { primary = g.name; break; }
+    }
+  }
+  return {
+    id: exId,
+    name: (known && known.name) || (prescribed && prescribed.name) || exId,
+    primary: primary || 'Otro',
+    secondary: (known && known.secondary) || []
+  };
+}
+
+// Id estable ANTES del request: un reintento (o un crash a mitad) reusa la misma fila.
+function claimServerId(localWorkout) {
+  if (!localWorkout.server_id) localWorkout.server_id = newServerId();
+  const all = loadWorkouts();
+  const idx = all.findIndex(w => w._synced !== true && w.type_id === localWorkout.type_id && w.date === localWorkout.date);
+  if (idx >= 0) {
+    all[idx].server_id = localWorkout.server_id;
+    all[idx]._synced = false;
+    saveWorkouts(all);
+  }
+  return localWorkout.server_id;
+}
+
+async function ensureExercisesForSets(exIds) {
+  const ids = [...new Set(exIds.filter(Boolean))];
+  if (!ids.length) return;
+  if (!currentSession || !currentSession.user) throw new Error('Sin sesión');
+  const { data, error } = await sb.from('exercises').select('id').in('id', ids);
+  if (error) throw error;
+  const have = new Set((data || []).map(e => e.id));
+  for (const exId of ids) {
+    if (have.has(exId)) continue;
+    const info = exerciseSyncInfo(exId);
+    const row = {
+      id: exId,
+      name: info.name,
+      muscle_group: info.primary || 'Otro',
+      secondary_muscles: info.secondary || [],
+      user_id: currentSession.user.id
+    };
+    if (EXERCISE_EQUIPMENT[exId]) row.equipment = EXERCISE_EQUIPMENT[exId];
+    const { error: insErr } = await sb.from('exercises').insert(row);
+    // 23505: ya existe (aunque RLS no lo deje ver). El FK igual lo acepta.
+    if (insErr && !isUniqueViolation(insErr)) throw insErr;
+    have.add(exId);
+  }
+}
+
+async function saveWorkoutRow(row) {
+  const inserted = await sb.from('workouts').insert(row).select().single();
+  if (!inserted.error) return { workout: inserted.data, created: true };
+  if (!isUniqueViolation(inserted.error)) throw inserted.error;
+  const updated = await sb.from('workouts').update({
+    type_id: row.type_id,
+    date: row.date,
+    notes: row.notes,
+    duration_minutes: row.duration_minutes
+  }).eq('id', row.id).select().single();
+  if (updated.error) throw updated.error;
+  return { workout: updated.data, created: false };
+}
+
+function setRowForInsert(s) {
+  return {
+    id: s.id, workout_id: s.workout_id, exercise_id: s.exercise_id, set_number: s.set_number,
+    weight_kg: s.weight_kg, reps: s.reps, rpe: s.rpe,
+    rest_seconds: s.rest_seconds ?? null, notes: s.notes ?? null
+  };
+}
+
+async function replaceWorkoutSets(workoutId, setsToInsert) {
+  const { data: oldSets, error: oldErr } = await sb.from('workout_sets').select('*').eq('workout_id', workoutId);
+  if (oldErr) throw oldErr;
+  const previous = oldSets || [];
+  if (previous.length) {
+    const { error: delErr } = await sb.from('workout_sets').delete().eq('workout_id', workoutId);
+    if (delErr) throw delErr;
+  }
+  if (!setsToInsert.length) return;
+  let payload = setsToInsert;
+  let { error } = await sb.from('workout_sets').insert(payload);
+  if (error && payload.some(s => s.notes != null) && /notes/i.test((error.message || '') + (error.details || ''))) {
+    payload = payload.map(s => { const copy = Object.assign({}, s); delete copy.notes; return copy; });
+    ({ error } = await sb.from('workout_sets').insert(payload));
+  }
+  if (error) {
+    if (previous.length) {
+      const { error: rErr } = await sb.from('workout_sets').insert(previous.map(setRowForInsert));
+      if (rErr) console.warn('No pude restaurar las series:', rErr.message || rErr);
+    }
+    throw error;
+  }
+}
+
+async function replaceCardioMetrics(workoutId, localWorkout) {
+  const { data: oldRows, error: oldErr } = await sb.from('cardio_metrics').select('*').eq('workout_id', workoutId);
+  if (oldErr) throw oldErr;
+  const previous = oldRows || [];
+  if (previous.length) {
+    const { error: delErr } = await sb.from('cardio_metrics').delete().eq('workout_id', workoutId);
+    if (delErr) throw delErr;
+  }
+  let paceKmh = null;
+  if (localWorkout.avg_pace && Number(localWorkout.avg_pace) > 0) {
+    paceKmh = Math.round((60 / Number(localWorkout.avg_pace)) * 10) / 10;
+  }
+  const { error } = await sb.from('cardio_metrics').insert({
+    workout_id: workoutId,
+    velocity_kmh: localWorkout.velocity ? Number(localWorkout.velocity) : null,
+    rounds_completed: localWorkout.rounds_completed ? Number(localWorkout.rounds_completed) : null,
+    series_completed: localWorkout.series_completed ? Number(localWorkout.series_completed) : null,
+    duration_min: localWorkout.duration ? Math.round(Number(localWorkout.duration)) : null,
+    avg_pace_kmh: paceKmh,
+    distance_km: localWorkout.distance ? Number(localWorkout.distance) : null,
+    rpe: localWorkout.rpe ? Math.round(Number(localWorkout.rpe)) : null,
+    notes: localWorkout.notes || null
+  });
+  if (error) {
+    if (previous.length) {
+      const { error: rErr } = await sb.from('cardio_metrics').insert(previous.map(c => ({
+        id: c.id, workout_id: c.workout_id, velocity_kmh: c.velocity_kmh,
+        rounds_planned: c.rounds_planned, rounds_completed: c.rounds_completed,
+        series_planned: c.series_planned, series_completed: c.series_completed,
+        duration_min: c.duration_min, avg_pace_kmh: c.avg_pace_kmh,
+        distance_km: c.distance_km, rpe: c.rpe, notes: c.notes
+      })));
+      if (rErr) console.warn('No pude restaurar el cardio:', rErr.message || rErr);
+    }
+    throw error;
+  }
+}
+
+// Huérfanos vacíos del mismo día (el fallo del 11/12 dejó filas sin series y cada reintento sumaba otra).
+async function deleteEmptyDuplicateWorkouts(keepId, typeId, date) {
+  const { data, error } = await sb.from('workouts').select('id, workout_sets(id), cardio_metrics(id)').eq('type_id', typeId).eq('date', date);
+  if (error || !data) {
+    if (error) console.warn('No pude buscar entrenos duplicados:', error.message || error);
+    return;
+  }
+  const extra = data.filter(r => r.id && r.id !== keepId && (!r.workout_sets || !r.workout_sets.length) && (!r.cardio_metrics || !r.cardio_metrics.length)).map(r => r.id);
+  if (!extra.length) return;
+  const { error: delErr } = await sb.from('workouts').delete().in('id', extra);
+  if (delErr) console.warn('No pude borrar entrenos vacíos duplicados:', delErr.message || delErr);
+}
+
 async function pushWorkoutToServer(localWorkout) {
   const tpl = DAY_TEMPLATES.find(t => t.type_id === localWorkout.type_id);
   if (!tpl) throw new Error('Tipo desconocido');
-  if (localWorkout.server_id) {
-    await sb.from('workouts').delete().eq('id', localWorkout.server_id);
-  }
-  const { data: w, error: wErr } = await sb.from('workouts').insert({
-    type_id: localWorkout.type_id, date: localWorkout.date, notes: localWorkout.notes || null,
-    duration_minutes: localWorkout.duration_minutes ? Math.round(Number(localWorkout.duration_minutes)) : null
-  }).select().single();
-  if (wErr) throw wErr;
+  const id = claimServerId(localWorkout);
 
+  const setsToInsert = [];
   if (tpl.category === 'strength') {
-    const setsToInsert = [];
     const order = localWorkout.exercise_order || Object.keys(localWorkout.sets || {});
     order.forEach(exId => {
       const sets = (localWorkout.sets || {})[exId] || [];
@@ -1496,38 +1720,48 @@ async function pushWorkoutToServer(localWorkout) {
         const hasData = (s.weight !== '' && s.weight != null) || (s.reps !== '' && s.reps != null);
         if (hasData) {
           setsToInsert.push({
-            workout_id: w.id, exercise_id: exId, set_number: s.set_number,
-            weight_kg: s.weight === '' || s.weight == null ? null : Number(s.weight),
+            workout_id: id, exercise_id: exId, set_number: s.set_number,
+            weight_kg: parseLoggedNumber(s.weight) === '' ? null : parseLoggedNumber(s.weight),
             reps: s.reps === '' || s.reps == null ? null : Number(s.reps),
-            rpe: s.rpe === '' || s.rpe == null ? null : Number(s.rpe)
+            rpe: s.rpe === '' || s.rpe == null ? null : Number(s.rpe),
+            notes: exerciseNoteText(localWorkout, exId) || null
           });
         }
       });
     });
-    if (setsToInsert.length) {
-      const { error } = await sb.from('workout_sets').insert(setsToInsert);
-      if (error) throw error;
-    }
-  } else {
-    // Convert pace from min/km to km/h for DB
-    let paceKmh = null;
-    if (localWorkout.avg_pace && Number(localWorkout.avg_pace) > 0) {
-      paceKmh = Math.round((60 / Number(localWorkout.avg_pace)) * 10) / 10;
-    }
-    const { error } = await sb.from('cardio_metrics').insert({
-      workout_id: w.id,
-      velocity_kmh: localWorkout.velocity ? Number(localWorkout.velocity) : null,
-      rounds_completed: localWorkout.rounds_completed ? Number(localWorkout.rounds_completed) : null,
-      series_completed: localWorkout.series_completed ? Number(localWorkout.series_completed) : null,
-      duration_min: localWorkout.duration ? Math.round(Number(localWorkout.duration)) : null,
-      avg_pace_kmh: paceKmh,
-      distance_km: localWorkout.distance ? Number(localWorkout.distance) : null,
-      rpe: localWorkout.rpe ? Math.round(Number(localWorkout.rpe)) : null,
-      notes: localWorkout.notes || null
-    });
-    if (error) throw error;
+    // Antes de crear el entreno: si esto falla, no queda una fila vacía.
+    await ensureExercisesForSets(setsToInsert.map(s => s.exercise_id));
   }
-  return w.id;
+
+  const row = {
+    id,
+    type_id: localWorkout.type_id,
+    date: localWorkout.date,
+    notes: localWorkout.notes || null,
+    duration_minutes: localWorkout.duration_minutes ? Math.round(Number(localWorkout.duration_minutes)) : null
+  };
+
+  let created = false;
+  let workoutId = id;
+  try {
+    const saved = await saveWorkoutRow(row);
+    created = saved.created;
+    workoutId = (saved.workout && saved.workout.id) || id;
+    if (tpl.category === 'strength') {
+      setsToInsert.forEach(s => { s.workout_id = workoutId; });
+      await replaceWorkoutSets(workoutId, setsToInsert);
+    } else {
+      await replaceCardioMetrics(workoutId, localWorkout);
+    }
+  } catch (e) {
+    if (created) {
+      const { error: delErr } = await sb.from('workouts').delete().eq('id', workoutId);
+      if (delErr) console.warn('Quedó un entreno sin series:', delErr.message || delErr);
+    }
+    throw e;
+  }
+  await deleteEmptyDuplicateWorkouts(workoutId, localWorkout.type_id, localWorkout.date);
+  return workoutId;
 }
 
 // =============== UI ===============
@@ -2444,6 +2678,7 @@ function renderStrengthDay(typeId, dateStr) {
           <div class="sets-table-header"><span>#</span><span>${loadUnitLabel(exId)}</span><span>Reps</span><span>RPE</span><span></span></div>
           <div class="sets-list" id="sets-${exId}">${renderSets(exId, sets, history)}</div>
           <button class="add-set-btn" onclick="addSet('${exId}')">+ Agregar serie</button>
+          <input type="text" class="set-input" style="text-align:left;margin-top:8px" placeholder="Nota (ej: el hombro izquierdo molestó)" value="${escAttr(exerciseNoteText(draft, exId))}" onchange="updateExerciseNote('${exId}', this.value)">
           ${whyHTML}
         </div>
       </div>
@@ -2501,7 +2736,7 @@ function renderSets(exId, sets, history) {
     return `
     <div class="set-row${pr ? ' pr' : ''}">
       <span class="set-num">${pr ? '🏆' : s.set_number}</span>
-      <input type="number" class="set-input" placeholder="${loadUnit(exId)}" value="${s.weight ?? ''}" onchange="updateSet('${exId}', ${idx}, 'weight', this.value)" inputmode="${isTimeBased(exId) ? 'numeric' : 'decimal'}" step="${isTimeBased(exId) ? '1' : '0.5'}">
+      <input type="text" class="set-input" placeholder="${loadUnit(exId)}" value="${s.weight ?? ''}" onchange="updateSet('${exId}', ${idx}, 'weight', this.value)" inputmode="${isTimeBased(exId) ? 'numeric' : 'decimal'}">
       <input type="number" class="set-input" placeholder="reps" value="${s.reps ?? ''}" onchange="updateSet('${exId}', ${idx}, 'reps', this.value)" inputmode="numeric">
       <select class="rpe-select" onchange="updateSet('${exId}', ${idx}, 'rpe', this.value)">
         <option value="">—</option>
@@ -2527,11 +2762,25 @@ function toggleExercise(exId) {
 function updateSet(exId, idx, field, val) {
   if (!currentDraft.sets[exId]) currentDraft.sets[exId] = [];
   if (!currentDraft.sets[exId][idx]) currentDraft.sets[exId][idx] = { set_number: idx+1 };
-  currentDraft.sets[exId][idx][field] = val;
+  if (field === 'weight') {
+    const n = parseLoggedNumber(val);
+    currentDraft.sets[exId][idx].weight = n === '' ? '' : n;
+    applyWeightForward(currentDraft.sets[exId], idx);
+  } else {
+    currentDraft.sets[exId][idx][field] = val;
+  }
   saveDraft(currentDayTypeId, currentDayDate, currentDraft);
-  // Re-render sets para detectar PRs
+  // Re-render sets para detectar PRs y para mostrar el peso copiado hacia adelante
   if (field === 'weight' || field === 'reps') refreshSetsForExercise(exId);
   updateExerciseCompletion(exId);
+}
+function updateExerciseNote(exId, val) {
+  if (!currentDraft.exercise_notes) currentDraft.exercise_notes = {};
+  const text = String(val || '').trim();
+  if (text) currentDraft.exercise_notes[exId] = text;
+  else delete currentDraft.exercise_notes[exId];
+  (currentDraft.sets[exId] || []).forEach(s => { s.note = text; });
+  saveDraft(currentDayTypeId, currentDayDate, currentDraft);
 }
 function addSet(exId) {
   if (!currentDraft.sets[exId]) currentDraft.sets[exId] = [];
@@ -2647,6 +2896,117 @@ function tmrBeep(freq, ms) {
   } catch (e) {}
 }
 function tmrVibrate(pat) { try { navigator.vibrate && navigator.vibrate(pat); } catch (e) {} }
+
+// Voz en el descanso (en-US). Reemplaza el beep de los 15" mientras está prendida,
+// para no apilar tono + frase. Cada aviso suena una sola vez y vibra por si el teléfono está en silencio.
+const REST_VOICE_CUES = [
+  { sec: 60, say: 'One minute' },
+  { sec: 30, say: 'Thirty seconds' },
+  { sec: 10, say: 'Ten seconds' },
+  { sec: 3, say: 'Get ready' }
+];
+const VOICE_CUES_KEY = 'hf_voice_cues';
+let restVoiceState = null, restVoiceTimer = null, restVoicePaused = false, restVoicePrimed = false;
+function voiceCuesOn() { return localStorage.getItem(VOICE_CUES_KEY) !== '0'; }
+function restVoicePrime() {
+  if (restVoicePrimed || !voiceCuesOn()) return;
+  const synth = window.speechSynthesis;
+  if (!synth || typeof SpeechSynthesisUtterance !== 'function') return;
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.lang = 'en-US';
+    u.volume = 0;
+    synth.speak(u);
+    restVoicePrimed = true;
+  } catch (e) {}
+}
+function restVoiceSay(text) {
+  const synth = window.speechSynthesis;
+  if (!synth || typeof SpeechSynthesisUtterance !== 'function') return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    synth.speak(u);
+  } catch (e) {}
+  tmrVibrate([200]);
+}
+function restVoiceCancelSpeech() {
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+}
+function restVoiceClearTimer() {
+  if (restVoiceTimer) { clearInterval(restVoiceTimer); restVoiceTimer = null; }
+}
+function restVoiceDisarm() {
+  restVoiceClearTimer();
+  restVoiceState = null;
+  restVoicePaused = false;
+  restVoiceCancelSpeech();
+}
+function restVoiceComplete() {
+  restVoiceClearTimer();
+  restVoiceState = null;
+  restVoicePaused = false;
+}
+function restVoiceRealign() {
+  if (!restVoiceState) return;
+  const left = (restVoiceState.end - Date.now()) / 1000;
+  for (const cue of REST_VOICE_CUES) {
+    if (cue.sec !== 3 && restVoiceState.total < cue.sec - 0.05) restVoiceState.fired.add(cue.sec);
+    else if (left > cue.sec) restVoiceState.fired.delete(cue.sec);
+  }
+}
+function restVoiceArm(totalSec, endMs) {
+  restVoiceClearTimer();
+  restVoiceCancelSpeech();
+  restVoicePaused = false;
+  const total = Number(totalSec) || 0;
+  if (!voiceCuesOn() || total <= 0 || !endMs) { restVoiceState = null; return; }
+  restVoiceState = { end: endMs, total, fired: new Set() };
+  restVoiceRealign();
+  restVoicePoll();
+  restVoiceTimer = setInterval(restVoicePoll, 250);
+}
+function restVoicePoll() {
+  if (!restVoiceState || restVoicePaused || !voiceCuesOn()) return;
+  const left = (restVoiceState.end - Date.now()) / 1000;
+  const total = restVoiceState.total;
+  const fired = restVoiceState.fired;
+  for (const cue of REST_VOICE_CUES) {
+    if (fired.has(cue.sec)) continue;
+    if (cue.sec !== 3 && total < cue.sec - 0.05) { fired.add(cue.sec); continue; }
+    const hit = (cue.sec === 3 && total < 3) ? left <= 0.5 : (left <= cue.sec && left > cue.sec - 1.5);
+    if (!hit) continue;
+    fired.add(cue.sec);
+    restVoiceSay(cue.say);
+  }
+  if (left <= 0) restVoiceComplete();
+}
+function restVoiceFollow(st) {
+  if (!voiceCuesOn()) return;
+  if (!st || st.phase !== 'work' || !st.restEnd) return;
+  if ((st.restEnd - Date.now()) / 1000 <= 0) return;
+  if (restVoiceState && restVoiceState.end === st.restEnd) { restVoicePaused = !!st.pausedAt; return; }
+  restVoiceArm(st.restTotal || Math.max(1, (st.restEnd - Date.now()) / 1000), st.restEnd);
+  restVoicePaused = !!st.pausedAt;
+}
+function renderVoiceCuesCard() {
+  const el = document.getElementById('voice-cues-card'); if (!el) return;
+  const on = voiceCuesOn();
+  el.innerHTML = `<button type="button" onclick="toggleVoiceCues()" style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;gap:12px;margin-bottom:14px;text-align:left;color:inherit;cursor:pointer">
+    <div style="flex:1;min-width:0">
+      <div style="font-weight:700;font-size:14px">Voz en los descansos</div>
+      <div style="color:var(--text-3);font-size:12px;margin-top:2px">One minute, thirty seconds, ten seconds y get ready. Vibra si el teléfono está en silencio.</div>
+    </div>
+    <span style="flex:none;background:${on ? 'var(--accent)' : 'var(--surface-2)'};color:${on ? '#0a0a0a' : 'var(--text-2)'};border-radius:999px;padding:6px 12px;font-weight:800;font-size:12px">${on ? 'Sí' : 'No'}</span>
+  </button>`;
+}
+function toggleVoiceCues() {
+  const next = !voiceCuesOn();
+  localStorage.setItem(VOICE_CUES_KEY, next ? '1' : '0');
+  if (!next) restVoiceDisarm();
+  else restVoicePrime();
+  renderVoiceCuesCard();
+}
 async function tmrKeepAwake(on) {
   try {
     if (on && 'wakeLock' in navigator) tmrWakeLock = await navigator.wakeLock.request('screen');
@@ -2959,11 +3319,11 @@ async function finishWorkout() {
     filtered = workouts.filter(w => !(w.type_id === currentDraft.type_id && w.date === currentDraft.date));
   }
 
-  const completed = { ...currentDraft, completed_at: new Date().toISOString() };
+  const completed = { ...currentDraft, completed_at: new Date().toISOString(), _synced: false };
+  if (!completed.server_id) completed.server_id = newServerId();
   filtered.push(completed);
   saveWorkouts(filtered);
   clearDraft(currentDayTypeId, currentDayDate);
-  toast('¡Entrenamiento guardado!');
   showSyncIndicator(true);
   try {
     const newId = await pushWorkoutToServer(completed);
@@ -2971,6 +3331,7 @@ async function finishWorkout() {
     const ws2 = loadWorkouts().filter(w => !(w.type_id === completed.type_id && w.date === completed.date));
     ws2.push(completed);
     saveWorkouts(ws2);
+    toast('¡Entrenamiento guardado!');
   } catch (e) {
     console.error('Push workout failed:', e);
     completed._synced = false;
@@ -3488,11 +3849,16 @@ function renderHistory() {
       stats = `${w.velocity} km/h · ${w.series_completed || '—'} series${w.rpe ? ' · RPE ' + w.rpe : ''}`;
     }
     const syncBadge = w._synced === false ? '<span class="badge" style="background: var(--danger); color: white;">Sin sync</span>' : '';
+    const noteBits = [];
+    const order = w.exercise_order || Object.keys(w.sets || {});
+    order.forEach(id => { const n = exerciseNoteText(w, id); if (n) noteBits.push(n); });
+    const noteLine = noteBits.length ? `<div class="history-stats" style="color:var(--text-2);margin-top:4px">${noteBits.map(escAttr).join(' · ')}</div>` : '';
     return `
       <div class="history-item">
         <div class="history-date">${d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         <div class="history-name">${tpl ? tpl.name : w.type_id}</div>
         <div class="history-stats">${stats} ${syncBadge}</div>
+        ${noteLine}
       </div>
     `;
   }).join('');
@@ -4318,16 +4684,24 @@ function sessPaceStatus(st, nx, clock) {
   const delta = projected - planned;
   return { delta, total: sch.total, endAt: startAt + (sch.total + delta) * 1000 };
 }
+// Atrasado = el próximo arranque (o el cierre) cae después del horario de sessSchedule.
+// Ese horario es 10' de movilidad + cada serie (paceSetDur) + el descanso planificado entre series.
+// delta en segundos: > 10' rojo, cualquier atraso menor amarillo, a tiempo o adelantado verde.
+function sessPaceBand(deltaSec) {
+  if (deltaSec > 10 * 60) return { band: 'red', col: 'var(--danger)' };
+  if (deltaSec > 0) return { band: 'yellow', col: 'var(--gold)' };
+  return { band: 'green', col: 'var(--success)' };
+}
 function sessPaceText(ps) {
   const mins = Math.round(Math.abs(ps.delta) / 60);
   const hhmm = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
-  if (ps.done) return { txt: `Terminaste en ${Math.round(ps.real / 60)}' · plan ${Math.round(ps.total / 60)}'`, col: ps.delta > 240 ? 'var(--gold)' : 'var(--success)' };
-  let txt, col;
-  if (ps.delta > 240) { txt = `🔴 Atrasado ${mins}'`; col = 'var(--danger)'; }
-  else if (ps.delta > 60) { txt = `🟡 Atrasado ${mins}'`; col = 'var(--gold)'; }
-  else if (ps.delta < -60) { txt = `🟢 Adelantado ${mins}'`; col = 'var(--success)'; }
-  else { txt = '🟢 En tiempo'; col = 'var(--success)'; }
-  return { txt: `${txt} · plan ${Math.round(ps.total / 60)}' · fin ~${hhmm(ps.endAt)}`, col };
+  const band = sessPaceBand(ps.delta);
+  if (ps.done) return { txt: `Terminaste en ${Math.round(ps.real / 60)}' · plan ${Math.round(ps.total / 60)}'`, col: band.col, band: band.band };
+  let txt;
+  if (band.band === 'red' || band.band === 'yellow') txt = `${band.band === 'red' ? '🔴' : '🟡'} Atrasado ${mins}'`;
+  else if (ps.delta < -60) txt = `🟢 Adelantado ${mins}'`;
+  else txt = '🟢 En tiempo';
+  return { txt: `${txt} · plan ${Math.round(ps.total / 60)}' · fin ~${hhmm(ps.endAt)}`, col: band.col, band: band.band };
 }
 function sessCounts(st) {
   const skip = new Set((st && st.skipped) || []); let total = 0, done = 0;
@@ -4358,7 +4732,7 @@ function openSessionPreview(typeId, ds) {
       <div class="pv-inputs">
         <label>Series<input class="pv-sets" type="number" inputmode="numeric" min="1" value="${sets.length || m.sets || 1}"></label>
         <label>Reps<input class="pv-reps" type="text" value="${sessTarget(id).reps}"></label>
-        <label>${loadUnit(id)}<input class="pv-kg" type="number" inputmode="decimal" step="0.5" value="${w}"></label>
+        <label>${loadUnit(id)}<input class="pv-kg" type="text" inputmode="decimal" value="${w}"></label>
       </div>
     </div>`;
   }).join('');
@@ -4382,7 +4756,8 @@ function sessConfirmPreview() {
     if (row.classList.contains('removed')) { delete d.sets[id]; return; }
     keep.push(id);
     const n = Math.max(1, parseInt(row.querySelector('.pv-sets').value, 10) || 1);
-    const w = row.querySelector('.pv-kg').value;
+    const wRaw = parseLoggedNumber(row.querySelector('.pv-kg').value);
+    const w = wRaw === '' ? '' : wRaw;
     const reps = row.querySelector('.pv-reps').value.trim();
     let arr = d.sets[id] || [];
     while (arr.length < n) arr.push({ set_number: arr.length + 1, weight: '', reps: '', rpe: '' });
@@ -4431,6 +4806,7 @@ function sessMount() {
   if (sessTimerId) clearInterval(sessTimerId);
   sessTimerId = setInterval(sessTick, 500);
   const st = sessState();
+  restVoiceFollow(st);
   if (st && st.phase !== 'done') dayPaneGo(1, false);
 }
 function sessUnmount() { if (sessTimerId) { clearInterval(sessTimerId); sessTimerId = null; } }
@@ -4445,14 +4821,21 @@ function sessTick() {
       if (left <= 0) { st.phase = 'work'; st.beep10 = false; sessBeepGo(); ch = true; }
     } else if (st.phase === 'work' && st.restEnd) {
       const left = (st.restEnd - now) / 1000;
-      if (left <= SESSION_WARN_SEC && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
-      if (left <= 0) { st.restEnd = null; st.beep10 = false; sessBeepGo(); ch = true; }
+      restVoiceFollow(st);
+      // Con la voz prendida, "Ten seconds" y "Get ready" ocupan el lugar del beep de 15" y del beep final.
+      if (!voiceCuesOn() && left <= SESSION_WARN_SEC && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
+      if (left <= 0) {
+        st.restEnd = null; st.beep10 = false;
+        if (voiceCuesOn()) restVoiceComplete(); else sessBeepGo();
+        ch = true;
+      }
     }
     if (ch) sessSave(st);
   }
   sessRender();
 }
 function sessStart() {
+  restVoicePrime();
   try { if (!tmrAudio) tmrAudio = new (window.AudioContext || window.webkitAudioContext)(); if (tmrAudio.resume) tmrAudio.resume(); } catch (e) {}
   tmrBeep(660, 90); // desbloquea el audio en iPhone (tiene que salir de un toque)
   tmrKeepAwake(true);
@@ -4468,11 +4851,13 @@ function sessTogglePause() {
     if (st.restEnd) st.restEnd += d;
     if (st.mobEnd) st.mobEnd += d;
     st.pausedAt = null;
-  } else st.pausedAt = Date.now();
+    if (restVoiceState && st.restEnd) { restVoiceState.end = st.restEnd; restVoiceRealign(); }
+    restVoicePaused = false;
+  } else { st.pausedAt = Date.now(); restVoicePaused = true; }
   sessSave(st); sessRender(true);
 }
-function sessAddRest(sec) { const st = sessState(); if (!st || !st.restEnd) return; st.restEnd += sec * 1000; st.restTotal = (st.restTotal || 90) + sec; if ((st.restEnd - Date.now()) / 1000 > SESSION_WARN_SEC) st.beep10 = false; sessSave(st); sessRender(true); }
-function sessSkipRest() { const st = sessState(); if (!st) return; st.restEnd = null; st.beep10 = false; sessSave(st); sessRender(true); }
+function sessAddRest(sec) { const st = sessState(); if (!st || !st.restEnd) return; st.restEnd += sec * 1000; st.restTotal = (st.restTotal || 90) + sec; if ((st.restEnd - Date.now()) / 1000 > SESSION_WARN_SEC) st.beep10 = false; if (restVoiceState) { restVoiceState.end = st.restEnd; restVoiceState.total = st.restTotal; restVoiceRealign(); } else restVoiceArm(st.restTotal, st.restEnd); sessSave(st); sessRender(true); }
+function sessSkipRest() { const st = sessState(); if (!st) return; st.restEnd = null; st.beep10 = false; restVoiceDisarm(); sessSave(st); sessRender(true); }
 function sessSkipExercise() {
   const st = sessState(); const nx = st && sessNext(st); if (!nx) return;
   if (!confirm(`¿Saltear ${sessExName(nx.exId)}?`)) return;
@@ -4484,19 +4869,23 @@ function sessEndNow() {
   const st = sessState(); if (!st) return;
   if (!confirm('¿Terminar el entrenamiento acá?')) return;
   st.phase = 'done'; st.end = Date.now(); st.restEnd = null; st.pausedAt = null;
+  restVoiceDisarm();
   sessSave(st); sessRender(true);
 }
 function sessLogSet() {
   const st = sessState(); const nx = st && sessNext(st); if (!nx) return;
   const val = id => { const x = document.getElementById(id); return x ? x.value : ''; };
   const s = currentDraft.sets[nx.exId][nx.r];
-  s.weight = val('sess-w'); s.reps = val('sess-r'); s.rpe = val('sess-rpe'); s.done = true;
+  const loggedW = parseLoggedNumber(val('sess-w'));
+  s.weight = loggedW === '' ? '' : loggedW;
+  s.reps = val('sess-r'); s.rpe = val('sess-rpe'); s.done = true;
+  applyWeightForward(currentDraft.sets[nx.exId], nx.r);
   saveDraft(currentDayTypeId, currentDayDate, currentDraft);
   refreshSetsForExercise(nx.exId); updateExerciseCompletion(nx.exId);
   const after = sessNext(st);
-  if (!after) { st.phase = 'done'; st.end = Date.now(); st.restEnd = null; }
-  else if (after.b === nx.b && after.r === nx.r) st.restEnd = null; // superserie: al compañero sin descanso
-  else { const r = sessRestFor(nx.blk); st.restEnd = Date.now() + r * 1000; st.restTotal = r; st.beep10 = false; }
+  if (!after) { st.phase = 'done'; st.end = Date.now(); st.restEnd = null; restVoiceDisarm(); }
+  else if (after.b === nx.b && after.r === nx.r) { st.restEnd = null; restVoiceDisarm(); } // superserie: al compañero sin descanso
+  else { const r = sessRestFor(nx.blk); st.restEnd = Date.now() + r * 1000; st.restTotal = r; st.beep10 = false; restVoiceArm(r, st.restEnd); restVoicePrime(); }
   sessSave(st); sessRender(true);
 }
 async function sessFinish() {
@@ -4543,7 +4932,11 @@ function sessRender(force) {
     const e = document.getElementById('sess-elapsed'); if (e) e.textContent = sessFmt(elapsed);
     const n = document.getElementById('sess-count'); if (n && left != null) { n.textContent = sessFmt(left); n.classList.toggle('warn', left <= SESSION_WARN_SEC); }
     const bar = document.getElementById('sess-cbar'); if (bar && left != null) bar.style.width = Math.max(0, Math.min(100, 100 * left / tot)) + '%';
-    const pe = document.getElementById('sess-pace'); if (pe && st) { const pt = sessPaceText(sessPaceStatus(st, nx, clock)); pe.textContent = pt.txt; pe.style.color = pt.col; }
+    if (st) {
+      const pt = sessPaceText(sessPaceStatus(st, nx, clock));
+      const pe = document.getElementById('sess-pace'); if (pe) { pe.textContent = pt.txt; pe.style.color = pt.col; }
+      if (e) e.style.color = pt.col;
+    }
     return;
   }
   sessViewKey = key;
@@ -4553,14 +4946,14 @@ function sessRender(force) {
         <div style="font-size:13px;color:var(--text-3);font-weight:700;text-transform:uppercase;letter-spacing:.4px">Entrenamiento de hoy</div>
         <div style="font-size:15px;color:var(--text-2);margin:6px 0 16px">${SESSION_MOBILITY_MIN}' de movilidad + ~${Math.round(work)}' de trabajo · ${c.total} series</div>
         <button class="sx-big" onclick="sessStart()">▶ Iniciar entrenamiento</button>
-        <div style="color:var(--text-3);font-size:12px;margin-top:10px">Subí el volumen y sacá el modo silencio: suena 15" antes de cada serie.</div>
+        <div style="color:var(--text-3);font-size:12px;margin-top:10px">En el descanso la voz marca 1 min, 30 s, 10 s y get ready, y vibra si está en silencio. Si la apagás en Ajustes, queda el aviso de 15" antes de cada serie.</div>
       </div><div class="sx-list">${sessBlocksHTML(null, null)}</div>`;
     return;
   }
   const paused = !!st.pausedAt;
   const pt = sessPaceText(sessPaceStatus(st, nx, clock));
   const head = `<div class="sx-head">
-      <div style="min-width:0"><div class="sx-el" id="sess-elapsed">${sessFmt(elapsed)}</div><div class="sx-sub">${c.done} de ${c.total} series</div>
+      <div style="min-width:0"><div class="sx-el" id="sess-elapsed" style="color:${pt.col}">${sessFmt(elapsed)}</div><div class="sx-sub">${c.done} de ${c.total} series</div>
         <div id="sess-pace" style="font-size:13px;font-weight:700;color:${pt.col};margin-top:2px">${pt.txt}</div></div>
       ${st.phase !== 'done' ? `<button class="sx-pause${paused ? ' on' : ''}" onclick="sessTogglePause()">${paused ? '▶ Seguir' : '⏸ Pausa'}</button>` : ''}
     </div><div class="sx-prog"><div style="width:${c.total ? 100 * c.done / c.total : 0}%"></div></div>`;
@@ -4576,15 +4969,17 @@ function sessRender(force) {
     main = `<div class="sx-card"><div class="sx-kicker">Descanso${paused ? ' · en pausa' : ''}</div>
       <div class="sx-count" id="sess-count">${sessFmt(left)}</div><div class="sx-cbar"><div id="sess-cbar" style="width:${100 * left / tot}%"></div></div>
       <div style="display:flex;gap:8px;margin:14px 0"><button class="sx-btn2" onclick="sessAddRest(30)">+30"</button><button class="sx-btn2" onclick="sessSkipRest()">Saltar descanso</button></div>
-      <div class="sx-next">Próximo: <b>${sessExName(nx.exId)}</b> · serie ${nx.r + 1} de ${nx.n}${s.weight !== '' && s.weight != null ? ` · ${s.weight} ${loadUnit(nx.exId)}` : ''} · ${sessTarget(nx.exId).reps}</div></div>`;
+      <div class="sx-next">Próximo: <b>${sessExName(nx.exId)}</b> · serie ${nx.r + 1} de ${nx.n}${s.weight !== '' && s.weight != null ? ` · ${s.weight} ${loadUnit(nx.exId)}` : ''} · ${sessTarget(nx.exId).reps}</div>
+      ${lastTimeReference(nx.exId, currentDayDate) ? `<div class="sx-sub" style="margin-top:8px">${escAttr(lastTimeReference(nx.exId, currentDayDate))}</div>` : ''}</div>`;
   } else if (st.phase === 'work' && nx) {
     const s = currentDraft.sets[nx.exId][nx.r], t = sessTarget(nx.exId);
     const partner = nx.blk.ss ? nx.blk.ids.filter(id => id !== nx.exId).map(sessExName).join(' + ') : '';
     main = `<div class="sx-card"><div class="sx-kicker">Serie ${nx.r + 1} de ${nx.n}${partner ? ` · superserie con ${partner}` : ''}${paused ? ' · en pausa' : ''}</div>
       <div class="sx-ex">${sessExName(nx.exId)}</div>
+      ${lastTimeReference(nx.exId, currentDayDate) ? `<div class="sx-sub" style="margin-bottom:8px">${escAttr(lastTimeReference(nx.exId, currentDayDate))}</div>` : ''}
       <div class="sx-sub" style="margin-bottom:12px">Objetivo: ${t.reps}${t.rpe ? ' · ' + t.rpe : ''}</div>
       <div class="sx-inputs">
-        <label>${loadUnit(nx.exId)}<input id="sess-w" type="number" inputmode="decimal" step="0.5" value="${s.weight ?? ''}"></label>
+        <label>${loadUnit(nx.exId)}<input id="sess-w" type="text" inputmode="decimal" value="${s.weight ?? ''}"></label>
         <label>Reps<input id="sess-r" type="number" inputmode="numeric" value="${sessRepsPrefill(nx.exId, nx.r)}"></label>
         <label>RPE<select id="sess-rpe"><option value="">—</option>${[1, 2, 3, 4, 5].map(r => `<option value="${r}">${r}</option>`).join('')}</select></label>
       </div>
@@ -5280,6 +5675,7 @@ async function loadGcalState() {
 function renderSettings() {
   loadGcalState().then(renderGcalCard);
   renderGcalCard();
+  renderVoiceCuesCard();
 }
 
 function relTime(iso) {
@@ -5555,13 +5951,16 @@ async function manualSync() {
   if (!currentSession) { toast('Iniciá sesión primero', true); return; }
   showSyncIndicator(true);
   try {
-    await retryPendingSyncs();
+    const failed = await retryPendingSyncs();
     await syncFromServer();
     await syncNutritionStepsFromCloud();
     await loadWhoopReview();
     if (currentScreen === 'home' || currentScreen === 'training' || currentScreen === 'nutrition') renderHome();
-    toast('Sincronizado ✓');
+    const stillPending = loadWorkouts().some(workoutNeedsSync);
+    if (failed || stillPending) toast('Sync falló — reintentaremos al volver', true);
+    else toast('Sincronizado ✓');
   } catch (e) {
+    if (currentScreen === 'home' || currentScreen === 'training' || currentScreen === 'nutrition') renderHome();
     toast('Sync falló: ' + (e.message || 'error'), true);
   } finally { showSyncIndicator(false); }
 }
@@ -5569,9 +5968,10 @@ async function manualSync() {
 function renderSyncStatus() {
   const el = document.getElementById('sync-status'); if (!el) return;
   if (!currentSession) { el.innerHTML = ''; return; }
-  const pending = loadWorkouts().filter(w => !w.server_id).length;
+  const pendingList = loadWorkouts().filter(workoutNeedsSync);
+  const pending = pendingList.length;
   if (pending > 0) {
-    el.innerHTML = `<div onclick="manualSync()" style="display:flex;align-items:center;gap:10px;background:rgba(239,68,68,.12);border:1px solid var(--danger);border-radius:var(--radius-sm);padding:11px 14px;margin-bottom:14px;cursor:pointer">
+    el.innerHTML = `<div id="sync-failure-banner" onclick="manualSync()" style="display:flex;align-items:center;gap:10px;background:rgba(239,68,68,.12);border:1px solid var(--danger);border-radius:var(--radius-sm);padding:11px 14px;margin-bottom:14px;cursor:pointer">
       <span style="font-size:18px">⚠️</span>
       <div style="flex:1;min-width:0">
         <div style="color:var(--danger);font-weight:700;font-size:13px">${pending} entreno${pending > 1 ? 's' : ''} sin guardar en la nube</div>
@@ -5624,6 +6024,7 @@ async function checkForUpdate() {
 }
 
 let hiddenAt = 0;
+document.addEventListener('pointerdown', () => restVoicePrime(), true);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
   // Reabrir la PWA después de 30' = abrirla de nuevo: semana actual (salvo en medio de un entreno)
