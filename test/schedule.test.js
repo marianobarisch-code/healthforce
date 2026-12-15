@@ -67,7 +67,7 @@ test('la sesión del día sale del horario fijo, en hora de Buenos Aires', async
       if (login && login.classList.contains('active') && win.eval('typeof getDayPlan === "function"')) break;
       await new Promise(r => setTimeout(r, 20));
     }
-    assert.equal(win.document.getElementById('app-version').textContent, '2026.12.14.7');
+    assert.equal(win.document.getElementById('app-version').textContent, '2026.12.15.1');
     assert.equal(win.eval('JSON.stringify(WEEKLY_SCHEDULE)'), JSON.stringify({
       1: 'tiron', 2: 'padel', 3: 'empuje', 4: 'piernas', 5: 'z2', 6: 'upper-c', 7: 'rest'
     }));
