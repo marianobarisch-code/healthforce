@@ -116,6 +116,32 @@
     .wk-card.done img { filter: none; opacity: .9; }
     .wk-card.done .wk-shade { background: linear-gradient(to right, rgba(10,10,10,.72), rgba(10,10,10,.12)); }
     .wk-status.done { background: var(--success); color: #fff; border-radius: 999px; padding: 4px 10px; }
+    /* Comidas y reglas (16/12) */
+    .pending-tag { display: inline-block; vertical-align: middle; background: rgba(255,212,59,.14); color: var(--gold); border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+    .fd-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 16px; margin-bottom: 14px; }
+    .fd-card.pad { padding: 16px; }
+    .fd-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+    .fd-row + .fd-row { border-top: 1px solid var(--border); }
+    .fd-main { flex: 1; min-width: 0; }
+    .fd-slot { color: var(--text-3); font-size: 12px; font-weight: 600; }
+    .fd-title { font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+    .fd-sub { color: var(--text-2); font-size: 13px; line-height: 1.4; margin-top: 2px; }
+    .fd-state { flex: none; color: var(--text-3); font-size: 13px; font-weight: 600; }
+    .fd-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+    .fd-pill { min-height: 44px; min-width: 112px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; padding: 0 12px; cursor: pointer; }
+    .fd-pill.descongelando { color: var(--gold); border-color: rgba(255,212,59,.45); }
+    .fd-pill.listo { color: var(--accent); border-color: rgba(212,255,61,.45); }
+    .fd-pill.cocinado { color: var(--success); border-color: rgba(34,197,94,.45); cursor: default; opacity: 1; }
+    .fd-undo { width: 44px; height: 44px; flex: none; background: none; border: none; color: var(--text-2); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .fd-undo svg { width: 18px; height: 18px; }
+    .fd-thumb { width: 64px; height: 64px; flex: none; border: none; border-radius: 12px; background: var(--surface-2); overflow: hidden; padding: 0; cursor: pointer; }
+    .fd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .fd-total + .fd-total { margin-top: 14px; }
+    .fd-total-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; margin-bottom: 6px; }
+    .fd-total-top b { font-size: 18px; font-variant-numeric: tabular-nums; }
+    .fd-link { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; color: inherit; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; margin: 10px 0 14px; }
+    #modal-photo { align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.92); }
+    #modal-photo img { max-width: 100%; max-height: 82vh; border-radius: 12px; display: block; margin: 0 auto; }
     /* Modo entrenamiento (11/12) */
     .day-tabs { display: flex; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
     .day-tabs button { flex: 1; background: none; border: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 700; padding: 8px; border-radius: 8px; cursor: pointer; }
@@ -478,6 +504,20 @@
   <div id="progress-body"></div>
 </section>
 
+<section class="screen" id="screen-meals">
+  <div class="header"><h1>Comidas</h1></div>
+  <div id="meals-body"></div>
+</section>
+
+<section class="screen" id="screen-rules">
+  <button class="back-btn" onclick="showScreen('meals')">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="15 18 9 12 15 6"/></svg>
+    Volver
+  </button>
+  <div class="header"><h1>Reglas</h1></div>
+  <div id="rules-body"></div>
+</section>
+
 <section class="screen" id="screen-day">
   <button class="back-btn" onclick="showScreen('home')">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="15 18 9 12 15 6"/></svg>
@@ -538,7 +578,7 @@
     <span style="font-weight:700;font-size:14px">Historial de entrenos</span>
     <span style="color:var(--text-3);font-size:18px">›</span>
   </button>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.16.1</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.16.2</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -547,6 +587,9 @@
   </button>
   <button class="nav-btn" data-screen="training" title="Training">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>
+  </button>
+  <button class="nav-btn" data-screen="meals" title="Comidas" aria-label="Comidas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v5a3 3 0 006 0V3M7 3v18M19 21v-7h-3V7c0-2.5 1.5-4 3-4z"/></svg>
   </button>
   <button class="nav-btn" data-screen="progress" title="Progreso">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="20" x2="5" y2="13"/><line x1="11" y1="20" x2="11" y2="7"/><line x1="17" y1="20" x2="17" y2="10"/><polyline points="4 6 10 3 16 6 21 3"/></svg>
@@ -958,7 +1001,8 @@ function clearDraft(typeId, dateStr) {
 function getAllExercises() {
   // base + custom del usuario, sin duplicar ids (el custom local pisa al base)
   const seen = new Set();
-  return [...loadUserExercises(), ...EXERCISES_BASE].filter(e => seen.has(e.id) ? false : (seen.add(e.id), true));
+  if (!coachPlan) coachPlanMap();
+  return [...loadUserExercises(), ...EXERCISES_BASE, ...coachPlan.extra].filter(e => seen.has(e.id) ? false : (seen.add(e.id), true));
 }
 function findExercise(id) { return getAllExercises().find(e => e.id === id); }
 // Excepciones de UN día puntual (clave 'YYYY-MM-DD|typeId'). Expiran solas: pasada la fecha, el día vuelve al plan normal.
@@ -999,10 +1043,87 @@ const DAY_NOTES = {
       <div style="margin-top:6px"><b>5 min, fresco, antes de las pesas:</b> lanzamientos de medicine ball al piso o rotacionales contra pared, 3×5 con descanso completo. Transferencia directa al pádel.</div>`
   }
 };
-function dayPrescription(typeId, ds) { return DAY_EXCEPTIONS[ds + '|' + typeId] || DAY_EXERCISES[typeId] || []; }
+// ═══ Plan del coach (tabla training_plan, 16/12) ═══
+// La tabla manda para los días que trae; DAY_EXERCISES queda para los días viejos y como respaldo sin conexión.
+const PLAN_CACHE_KEY = 'hf_training_plan';
+let coachPlan = null;          // { day, map } ya armado
+let coachPlanStale = true;     // hay datos nuevos en la caché sin aplicar
+function readPlanCache() {
+  try { const c = JSON.parse(localStorage.getItem(PLAN_CACHE_KEY) || 'null'); return c && Array.isArray(c.rows) ? c : null; } catch (e) { return null; }
+}
+// Filas de la tabla → mismo formato que DAY_EXERCISES. Por día: la versión más alta que ya esté vigente.
+function buildCoachPlan(rows, today) {
+  const txt = v => v == null ? '' : String(v).replace(/</g, '&lt;');
+  const byType = {};
+  (rows || []).forEach(r => {
+    if (!r || r.active === false || !r.type_id || (r.effective_from && r.effective_from > today)) return;
+    (byType[r.type_id] = byType[r.type_id] || []).push(r);
+  });
+  const map = {};
+  Object.keys(byType).forEach(type => {
+    const top = Math.max(...byType[type].map(r => Number(r.version) || 0));
+    const list = byType[type].filter(r => (Number(r.version) || 0) === top).sort((a, b) => a.position - b.position);
+    if (list.some(r => !r.exercise_id || !(Number(r.sets) > 0))) return; // fila incompleta: ese día sale del código
+    map[type] = list.map(r => {
+      const p = { id: r.exercise_id, sets: Number(r.sets), reps: txt(r.reps), rir: txt(r.rir), rest: txt(r.rest), ss_group: r.ss_group == null ? null : r.ss_group, notes: txt(r.notes), why: txt(r.why) };
+      if (r.display_name != null) p.name = txt(r.display_name);
+      if (r.aprox) p.aprox = Number(r.aprox);
+      if (r.pending_confirmation) p.pending = true;
+      return p;
+    });
+  });
+  return map;
+}
+function coachPlanMap() {
+  // Con un entreno abierto no se cambia el plan en el medio: lo nuevo entra al salir de la pantalla del día.
+  if (coachPlan && currentScreen === 'day') return coachPlan.map;
+  const today = todayStr();
+  if (!coachPlan || coachPlanStale || coachPlan.day !== today) {
+    const c = readPlanCache();
+    let map = {};
+    try { map = buildCoachPlan(c && c.rows, today); } catch (e) { console.warn('training_plan inválido:', e); }
+    coachPlan = { day: today, map, extra: (c && c.exercises) || [] };
+    coachPlanStale = false;
+  }
+  return coachPlan.map;
+}
+function planFor(typeId) { return coachPlanMap()[typeId] || DAY_EXERCISES[typeId] || []; }
+let planLoading = null;
+function loadTrainingPlan() {
+  if (!currentSession) return Promise.resolve(false);
+  if (planLoading) return planLoading;
+  planLoading = (async () => {
+    try {
+      const { data, error } = await sb.from('training_plan').select('*').eq('active', true).order('position', { ascending: true });
+      if (error) throw error;
+      if (!data || !data.length) return false; // vacío: se sigue con la última copia buena o con el código
+      // Ejercicios del plan que esta versión de la app todavía no conoce: se trae el nombre para poder mostrarlos.
+      const prev = readPlanCache();
+      let extra = (prev && prev.exercises) || [];
+      const known = new Set(EXERCISES_BASE.map(e => e.id));
+      const missing = [...new Set(data.map(r => r.exercise_id))].filter(id => id && !known.has(id));
+      if (missing.length) {
+        try {
+          const res = await sb.from('exercises').select('id,name,muscle_group,secondary_muscles').in('id', missing);
+          if (res.error) throw res.error;
+          if (res.data && res.data.length) extra = res.data.map(e => ({ id: e.id, name: e.name, primary: e.muscle_group || '', secondary: e.secondary_muscles || [] }));
+        } catch (e) { console.warn('exercises del plan:', e); }
+        missing.forEach(id => { if (!extra.some(e => e.id === id)) { const r = data.find(x => x.exercise_id === id); extra.push({ id, name: r.display_name || id, primary: '', secondary: [] }); } });
+      }
+      const changed = !prev || JSON.stringify([prev.rows, prev.exercises || []]) !== JSON.stringify([data, extra]);
+      localStorage.setItem(PLAN_CACHE_KEY, JSON.stringify({ saved_at: new Date().toISOString(), rows: data, exercises: extra }));
+      if (changed) coachPlanStale = true;
+      return changed;
+    } catch (e) { console.warn('training_plan (se usa la copia guardada):', e); return false; }
+    finally { planLoading = null; }
+  })();
+  return planLoading;
+}
+
+function dayPrescription(typeId, ds) { return DAY_EXCEPTIONS[ds + '|' + typeId] || planFor(typeId); }
 function getExerciseMeta(typeId, exId) {
   const exc = DAY_EXCEPTIONS[(currentDayDate || '') + '|' + typeId];
-  return (exc && exc.find(p => p.id === exId)) || (DAY_EXERCISES[typeId] || []).find(p => p.id === exId);
+  return (exc && exc.find(p => p.id === exId)) || planFor(typeId).find(p => p.id === exId);
 }
 // Semana fija. 1 = lunes … 7 = domingo. Un día salteado no corre el resto.
 const WEEKLY_SCHEDULE = {
@@ -1397,6 +1518,191 @@ async function maybeOfferSetPassword() {
   document.getElementById('modal-set-password').classList.add('open');
 }
 
+// ═══ Comidas y reglas (16/12): los datos los carga el coach; la app solo escribe meal_plan.status ═══
+const FOOD_CACHE_KEY = 'hf_coach_food';
+const FOOD_SLOTS = { desayuno: 'Desayuno', batido: 'Batido', almuerzo: 'Almuerzo', merienda: 'Merienda', cena: 'Cena', extra: 'Extra' };
+const FOOD_FLOW = ['freezer', 'descongelando', 'listo', 'cocinado'];
+const FOOD_STATUS = { freezer: 'En el freezer', descongelando: 'Descongelando', listo: 'Listo', cocinado: 'Cocinado', comido: 'Comido', saltado: 'Salteado', no_aplica: 'No aplica' };
+const RULE_AREAS = [['nutricion', 'Nutrición'], ['entrenamiento', 'Entrenamiento'], ['general', 'General']];
+let food = null, foodLoading = null, foodError = false;
+const foodPending = {};   // id → { saved, sending }: estados tocados que todavía no confirmó el servidor
+const foodSaved = {};     // id → nº del último guardado confirmado
+let foodSeq = 0;
+const photoUrls = {};     // ruta → { url, until }
+function foodData() {
+  if (!food) { try { food = JSON.parse(localStorage.getItem(FOOD_CACHE_KEY) || 'null'); } catch (e) { food = null; } }
+  return food;
+}
+function saveFoodCache() { try { localStorage.setItem(FOOD_CACHE_KEY, JSON.stringify(food)); } catch (e) {} }
+function loadFood() {
+  if (!currentSession) return Promise.resolve();
+  if (foodLoading) return foodLoading;
+  foodLoading = (async () => {
+    const today = todayStr(), tomorrow = addDaysISO(today, 1), startSeq = foodSeq;
+    try {
+      const res = await Promise.all([
+        sb.from('meal_plan').select('id,date,slot,title,thaw_item,status').in('date', [today, tomorrow]),
+        sb.from('meals').select('id,eaten_at,date,slot,description,photo_path,kcal,protein_g,confidence,source').eq('date', today).order('eaten_at', { ascending: true }),
+        sb.from('nutrition_days').select('date,target_kcal,target_protein_g,kcal_total,protein_total_g,status').eq('date', today),
+        sb.from('coach_rules').select('id,area,rule,position').eq('active', true).order('position', { ascending: true })
+      ]);
+      const bad = res.find(r => r.error); if (bad) throw bad.error;
+      const plan = res[0].data || [];
+      plan.forEach(row => { // un toque sin confirmar, o guardado mientras bajaban los datos, no se pisa con lo que llegó
+        const mine = (foodPending[row.id] || foodSaved[row.id] > startSeq) && food && (food.plan || []).find(x => x.id === row.id);
+        if (mine) row.status = mine.status;
+      });
+      food = { saved_at: Date.now(), plan, meals: res[1].data || [], days: res[2].data || [], rules: res[3].data || [] };
+      foodError = false; saveFoodCache();
+    } catch (e) { console.warn('Comidas:', e); foodError = true; }
+    finally {
+      foodLoading = null;
+      if (currentScreen === 'meals') renderMeals();
+      if (currentScreen === 'rules') renderRules();
+    }
+  })();
+  return foodLoading;
+}
+function foodNotice(hasData) {
+  if (!hasData && !foodError) return '<div class="empty">Cargando…</div>';
+  if (!foodError) return '';
+  const when = hasData ? new Date(food.saved_at).toLocaleString('es-AR', { timeZone: APP_TZ, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  return `<div class="fd-card pad"><div class="fd-title">No se pudo actualizar</div><div class="fd-sub">${hasData ? `Ves lo último que se guardó: ${when}.` : 'Revisá la conexión y probá de nuevo.'}</div><button class="fd-pill" style="margin-top:10px" onclick="loadFood()">Reintentar</button></div>`;
+}
+function mealPlanRowHTML(r) {
+  const i = FOOD_FLOW.indexOf(r.status), label = FOOD_STATUS[r.status] || escAttr(r.status);
+  const state = r.thaw_item != null && i >= 0
+    ? `<div class="fd-actions">${i > 0 ? `<button class="fd-undo" onclick="stepMeal('${r.id}',-1)" aria-label="Volver a ${FOOD_STATUS[FOOD_FLOW[i - 1]].toLowerCase()}" title="Volver un paso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>` : ''}<button class="fd-pill ${r.status}" ${i === FOOD_FLOW.length - 1 ? 'disabled' : `onclick="stepMeal('${r.id}',1)" aria-label="${label}. Tocá para pasar a ${FOOD_STATUS[FOOD_FLOW[i + 1]].toLowerCase()}"`}>${label}</button></div>`
+    : `<div class="fd-state">${label}</div>`;
+  return `<div class="fd-row"><div class="fd-main"><div class="fd-slot">${FOOD_SLOTS[r.slot] || escAttr(r.slot)}</div><div class="fd-title">${escAttr(r.title)}</div>${r.thaw_item != null ? `<div class="fd-sub">Descongelar: ${escAttr(r.thaw_item)}</div>` : ''}</div>${state}</div>`;
+}
+function foodTotals(today) {
+  const d = foodData(), day = d.days.find(x => x.date === today), eaten = d.meals.filter(m => m.date === today);
+  const sum = k => eaten.reduce((a, m) => a + (Number(m[k]) || 0), 0);
+  return {
+    kcal: day && day.kcal_total != null ? Number(day.kcal_total) : sum('kcal'),
+    protein: day && day.protein_total_g != null ? Number(day.protein_total_g) : sum('protein_g'),
+    targetKcal: (day && day.target_kcal) || (weekdayOfISO(today) >= 6 ? 3000 : 2500),
+    targetProtein: (day && day.target_protein_g) || 190,
+    status: day ? day.status : null
+  };
+}
+function renderMeals() {
+  const el = document.getElementById('meals-body'); if (!el) return;
+  const d = foodData(), notice = foodNotice(!!d);
+  const rulesBtn = `<button class="fd-link" onclick="showScreen('rules')"><span>Reglas</span><span style="color:var(--text-3);font-size:18px">›</span></button>`;
+  if (!d) { el.innerHTML = notice + rulesBtn; return; }
+  const today = todayStr(), tomorrow = addDaysISO(today, 1), num = n => Math.round(n).toLocaleString('es-AR');
+  const order = Object.keys(FOOD_SLOTS);
+  const menu = ds => {
+    const rows = d.plan.filter(r => r.date === ds).sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
+    return rows.length ? `<div class="fd-card">${rows.map(mealPlanRowHTML).join('')}</div>` : '<div class="fd-card pad fd-sub">No hay menú cargado para este día.</div>';
+  };
+  const t = foodTotals(today);
+  const bar = (label, v, target, unit) => `<div class="fd-total"><div class="fd-total-top"><span>${label}</span><span><b>${num(v)}</b> de ${num(target)} ${unit}</span></div><div class="progress-bar" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.round(v)}"><div class="progress-bar-fill" style="width:${Math.max(0, Math.min(100, 100 * v / target))}%"></div></div></div>`;
+  const dayStatus = { completo: 'Día completo', incompleto: 'Día incompleto', pendiente: 'Día en curso (pendiente)' }[t.status] || 'Todavía no hay resumen del día';
+  const eaten = d.meals.filter(m => m.date === today).sort((a, b) => String(a.eaten_at).localeCompare(String(b.eaten_at)));
+  const eatenHTML = eaten.map(m => {
+    const hour = m.eaten_at ? new Date(m.eaten_at).toLocaleTimeString('es-AR', { timeZone: APP_TZ, hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    const vals = [m.kcal != null ? `${num(Number(m.kcal))} kcal` : '', m.protein_g != null ? `${num(Number(m.protein_g))} g de proteína` : ''].filter(Boolean).join(' · ');
+    const rough = m.source === 'a_ojo' || m.confidence === 'baja';
+    return `<div class="fd-row">${m.photo_path ? `<button class="fd-thumb" data-photo="${escAttr(m.photo_path)}" onclick="openMealPhoto(this.dataset.photo)" aria-label="Ver la foto en grande"></button>` : ''}<div class="fd-main"><div class="fd-slot">${FOOD_SLOTS[m.slot] || escAttr(m.slot)}${hour ? ` · ${hour}` : ''}</div><div class="fd-title" style="font-weight:600">${escAttr(m.description)}</div><div class="fd-sub">${vals}${rough ? `${vals ? ' · ' : ''}a ojo` : ''}</div></div></div>`;
+  }).join('');
+  el.innerHTML = `${notice}
+    <div class="fd-card pad">${bar('Calorías', t.kcal, t.targetKcal, 'kcal')}${bar('Proteína', t.protein, t.targetProtein, 'g')}<div class="fd-sub" style="margin-top:12px">${dayStatus}</div></div>
+    <h2 class="section-title">Menú de hoy</h2>${menu(today)}
+    <h2 class="section-title">Menú de mañana</h2>${menu(tomorrow)}
+    <h2 class="section-title">Lo que comí hoy</h2>${eaten.length ? `<div class="fd-card">${eatenHTML}</div>` : '<div class="fd-card pad fd-sub">Todavía no hay comidas cargadas hoy. Las carga el coach por chat.</div>'}
+    ${rulesBtn}`;
+  hydrateMealPhotos(el);
+}
+function renderRules() {
+  const el = document.getElementById('rules-body'); if (!el) return;
+  const d = foodData();
+  const groups = d ? RULE_AREAS.map(([area, label]) => {
+    const rows = d.rules.filter(r => r.area === area).sort((a, b) => a.position - b.position);
+    return rows.length ? `<h2 class="section-title">${label}</h2><div class="fd-card">${rows.map(r => `<div class="fd-row" style="font-size:15px;line-height:1.5">${escAttr(r.rule)}</div>`).join('')}</div>` : '';
+  }).join('') || '<div class="empty">Todavía no hay reglas cargadas.</div>' : '';
+  el.innerHTML = foodNotice(!!d) + groups;
+}
+function stepMeal(id, dir) {
+  const row = foodData() && food.plan.find(r => r.id === id); if (!row || row.thaw_item == null) return;
+  const i = FOOD_FLOW.indexOf(row.status), next = i < 0 ? null : FOOD_FLOW[i + dir]; if (!next) return;
+  if (!foodPending[id]) foodPending[id] = { saved: row.status, sending: false };
+  row.status = next;
+  renderMeals();
+  pushMealStatus(id);
+}
+// Un envío por fila a la vez: si tocás rápido, manda el último estado. Si falla, vuelve al que estaba guardado.
+async function pushMealStatus(id) {
+  const p = foodPending[id]; if (!p || p.sending) return;
+  const find = () => food && food.plan.find(r => r.id === id);
+  p.sending = true;
+  try {
+    while (find() && find().status !== p.saved) {
+      const want = find().status;
+      // Solo si en la base sigue el estado que veíamos: no pisa un "comido" que haya cargado el coach.
+      const { data, error } = await sb.from('meal_plan').update({ status: want }).eq('id', id).eq('status', p.saved).select('id');
+      if (error) throw error;
+      if (!data || !data.length) { const e = new Error('sin cambios'); e.stale = true; throw e; }
+      p.saved = want; foodSaved[id] = ++foodSeq;
+    }
+    delete foodPending[id]; saveFoodCache();
+  } catch (e) {
+    console.warn('meal_plan.status:', e);
+    const row = find(); if (row) row.status = p.saved;
+    delete foodPending[id]; saveFoodCache();
+    toast(e.stale ? 'Ese plato cambió en otro lado. Lo actualizo.' : 'No se guardó el cambio. Probá de nuevo.', true);
+    if (currentScreen === 'meals') renderMeals();
+    if (e.stale) loadFood();
+  }
+}
+async function mealPhotoUrl(path) {
+  const hit = photoUrls[path]; if (hit && hit.until > Date.now()) return hit.url;
+  const { data, error } = await sb.storage.from('meal-photos').createSignedUrl(path, 3600);
+  if (error) throw error;
+  photoUrls[path] = { url: data.signedUrl, until: Date.now() + 50 * 60000 };
+  return data.signedUrl;
+}
+// La foto se pide recién cuando la fila está por entrar en pantalla.
+let photoObserver = null;
+function hydrateMealPhotos(root) {
+  if (photoObserver) photoObserver.disconnect();
+  const load = async btn => {
+    try {
+      const url = await mealPhotoUrl(btn.dataset.photo);
+      const img = new Image(); img.alt = ''; img.loading = 'lazy'; img.src = url;
+      btn.replaceChildren(img);
+    } catch (e) { console.warn('foto:', e); }
+  };
+  const btns = root.querySelectorAll('[data-photo]');
+  if (typeof IntersectionObserver !== 'function') { btns.forEach(load); return; }
+  photoObserver = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { photoObserver.unobserve(x.target); load(x.target); } }), { rootMargin: '200px' });
+  btns.forEach(b => photoObserver.observe(b));
+}
+async function openMealPhoto(path) {
+  let url;
+  try { url = await mealPhotoUrl(path); } catch (e) { toast('No se pudo abrir la foto', true); return; }
+  let ov = document.getElementById('modal-photo');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'modal-photo'; ov.className = 'modal-overlay';
+    ov.onclick = () => closeModal('modal-photo');
+    document.body.appendChild(ov);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') ov.classList.remove('open'); });
+  }
+  ov.innerHTML = '<div><img alt="Foto de la comida"><button class="sx-link" style="color:#fff;font-size:15px;min-height:44px">Cerrar</button></div>';
+  ov.querySelector('img').src = url;
+  ov.classList.add('open');
+}
+// Plan + comidas: al iniciar sesión y al volver a la app.
+let lastCoachLoad = 0;
+async function refreshCoachData(force) {
+  if (!currentSession || (!force && Date.now() - lastCoachLoad < 20000)) return;
+  lastCoachLoad = Date.now();
+  loadFood();
+  if (await loadTrainingPlan() && (currentScreen === 'home' || currentScreen === 'training')) renderHome();
+}
+
 // Botón manual para volver a abrir el modal (por si Safari no preguntó la primera vez)
 function openSetPasswordModal() {
   if (!currentSession) return;
@@ -1410,6 +1716,8 @@ async function logout() {
   await sb.auth.signOut();
   localStorage.removeItem(STORAGE_KEYS.workouts);
   localStorage.removeItem(STORAGE_KEYS.userExercises);
+  localStorage.removeItem(PLAN_CACHE_KEY); localStorage.removeItem(FOOD_CACHE_KEY);
+  coachPlan = null; coachPlanStale = true; food = null;
   showLoginScreen();
 }
 
@@ -1570,7 +1878,7 @@ function isUniqueViolation(error) {
 }
 
 function prescriptionById(exId) {
-  const lists = Object.values(DAY_EXERCISES).concat(Object.values(DAY_EXCEPTIONS));
+  const lists = Object.values(coachPlanMap()).concat(Object.values(DAY_EXERCISES), Object.values(DAY_EXCEPTIONS));
   for (const list of lists) {
     const hit = (list || []).find(p => p.id === exId);
     if (hit) return hit;
@@ -1800,6 +2108,8 @@ function showScreen(name) {
   if (name === 'home' || name === 'training') renderHome();
   if (name === 'progress') renderProgress();
   if (name === 'settings') renderSettings();
+  if (name === 'meals') { renderMeals(); loadFood(); }
+  if (name === 'rules') { renderRules(); loadFood(); }
   if (name === 'analytics') {
     renderAnalytics();
     const hist = document.getElementById('history-toggle');
@@ -2338,6 +2648,7 @@ function renderHome() {
 }
 
 function openDay(typeId, dateStr) {
+  coachPlanMap(); // antes de entrar al día: aplica el plan recién bajado
   currentDayTypeId = typeId;
   currentDayDate = dateStr;
   showScreen('day');
@@ -2459,6 +2770,7 @@ function draftMeta(typeId, draft, exId) {
   return (origin && getExerciseMeta(typeId, origin)) || getExerciseMeta(typeId, exId);
 }
 // Nombre visible: el nombre propio de la rutina vale solo para el ejercicio original, no para su reemplazo.
+function pendingTag(meta, isSwap) { return meta && meta.pending && !isSwap ? ' <span class="pending-tag">pendiente de confirmar</span>' : ''; }
 function draftExName(typeId, draft, exId) {
   const swapped = !!((draft && draft.swap_origin) || {})[exId];
   const m = swapped ? null : getExerciseMeta(typeId, exId);
@@ -2548,7 +2860,7 @@ function rpeTarget(rir) {
 }
 
 function freshStrengthDraft(typeId, dateStr, prescribed) {
-  const d = { type_id: typeId, date: dateStr, sets: {}, exercise_order: [] };
+  const d = { type_id: typeId, date: dateStr, sets: {}, exercise_order: [], plan_key: prescriptionKey(prescribed) };
   prescribed.forEach(p => {
     d.exercise_order.push(p.id);
     const suggestion = suggestNextSession(p.id, p.reps, dateStr);
@@ -2562,7 +2874,9 @@ function freshStrengthDraft(typeId, dateStr, prescribed) {
 function draftTouched(draft) {
   return Object.values((draft && draft.sets) || {}).some(arr => (arr || []).some(s => (s.reps !== '' && s.reps != null) || (s.rpe !== '' && s.rpe != null)));
 }
+function prescriptionKey(prescribed) { return prescribed.map(p => p.id + ':' + p.sets).join('|'); }
 function samePrescription(draft, prescribed) {
+  if (draft && draft.plan_key) return draft.plan_key === prescriptionKey(prescribed); // reordenar o sumar series a mano no cuenta como plan nuevo
   const ids = prescribed.map(p => p.id);
   const order = (draft && draft.exercise_order) || [];
   return order.length === ids.length && order.every((id, i) => id === ids[i]);
@@ -2571,7 +2885,7 @@ function prepareStrengthDraft(typeId, dateStr) {
   const prescribed = dayPrescription(typeId, dateStr);
   let draft = loadOrCreateDraft(typeId, dateStr, () => freshStrengthDraft(typeId, dateStr, prescribed));
   // Borrador vacío de una rutina que cambió (Lower 10/12, Upper B y Upper C 11/12): no tapa la nueva. Si ya hay reps o RPE, se respeta.
-  if ((typeId === 'piernas' || typeId === 'empuje' || typeId === 'upper-c') && !workoutForTypeAndDate(typeId, dateStr) && !draft.confirmed && !samePrescription(draft, prescribed) && !draftTouched(draft)) {
+  if ((typeId === 'piernas' || typeId === 'empuje' || typeId === 'upper-c' || typeId === 'tiron') && !workoutForTypeAndDate(typeId, dateStr) && !draft.confirmed && !samePrescription(draft, prescribed) && !draftTouched(draft)) {
     draft = freshStrengthDraft(typeId, dateStr, prescribed);
   }
   if (!draft.exercise_order) {
@@ -2669,7 +2983,7 @@ function renderStrengthDay(typeId, dateStr) {
         <div class="exercise-header" onclick="toggleExercise('${exId}')">
           <div class="drag-handle" title="Arrastrar para reordenar" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></div>
           <div class="exercise-info">
-            <div class="exercise-name">${exName}</div>
+            <div class="exercise-name">${exName}${pendingTag(meta, isSwap)}</div>
             <div class="exercise-meta">${metaLine}</div>
           </div>
           <div class="exercise-check" aria-label="Completado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
@@ -3563,7 +3877,7 @@ function computeMuscleWeekIndex() {
 
   weekWorkouts.forEach(w => {
     if (!w.sets) return;
-    const dayExs = DAY_EXERCISES[w.type_id] || [];
+    const dayExs = planFor(w.type_id);
     Object.entries(w.sets).forEach(([exId, sets]) => {
       const groupId = resolveGroupId(exId);
       if (!groupId) return;
@@ -4385,7 +4699,7 @@ function openSessionPreview(typeId, ds) {
     const arrow = sug ? ({ up: '<span style="color:var(--success)">↑ subir</span>', down: '<span style="color:var(--gold)">↓ bajar</span>', maintain: '<span style="color:var(--accent-2)">= mantener</span>', first: '<span>★ base</span>' }[sug.action] || '') : '';
     const ss = m.ss_group ? `<span class="ss-tag">SS${m.ss_group}</span> ` : '';
     return `<div class="pv-row" data-ex="${id}">
-      <div class="pv-head"><div class="pv-name">${ss}${sessExName(id)}</div><button class="pv-del" onclick="this.closest('.pv-row').classList.toggle('removed')" title="Quitar / volver a poner">×</button></div>
+      <div class="pv-head"><div class="pv-name">${ss}${sessExName(id)}${pendingTag(m, (currentDraft.swap_origin || {})[id])}</div><button class="pv-del" onclick="this.closest('.pv-row').classList.toggle('removed')" title="Quitar / volver a poner">×</button></div>
       <div class="pv-sub">${[sessTarget(id).rpe, m.rest ? '⏱ ' + m.rest : '', arrow].filter(Boolean).join(' · ')}</div>
       <div class="pv-inputs">
         <label>Series<input class="pv-sets" type="number" inputmode="numeric" min="1" value="${sets.length || m.sets || 1}"></label>
@@ -4701,7 +5015,7 @@ function sessRender(force) {
     const s = currentDraft.sets[nx.exId][nx.r], t = sessTarget(nx.exId);
     const partner = nx.blk.ss ? nx.blk.ids.filter(id => id !== nx.exId && (currentDraft.sets[id] || []).some(x => !sessSetDone(x))).map(sessExName).join(' + ') : '';
     main = `<div class="sx-card"><div class="sx-kicker">Serie ${nx.r + 1} de ${nx.n}${partner ? ` · superserie con ${partner}` : ''}${paused ? ' · en pausa' : ''}</div>
-      <div class="sx-ex">${sessExName(nx.exId)}</div>
+      <div class="sx-ex">${sessExName(nx.exId)}${pendingTag(sessMeta(nx.exId), (currentDraft.swap_origin || {})[nx.exId])}</div>
       ${lastTimeReference(nx.exId, currentDayDate) ? `<div class="sx-sub" style="margin-bottom:8px">${escAttr(lastTimeReference(nx.exId, currentDayDate))}</div>` : ''}
       <div class="sx-sub" style="margin-bottom:12px">Objetivo: ${t.reps || 'sin reps definidas'}${t.rpe ? ' · ' + t.rpe : ''}</div>
       <div class="sx-inputs">
@@ -5192,6 +5506,7 @@ async function manualSync() {
   try {
     const failed = await retryPendingSyncs();
     await syncFromServer();
+    await refreshCoachData(true);
     if (currentScreen === 'home' || currentScreen === 'training') renderHome();
     const stillPending = loadWorkouts().some(workoutNeedsSync);
     if (failed || stillPending) toast('Sync falló — reintentaremos al volver', true);
@@ -5265,9 +5580,9 @@ document.addEventListener('visibilitychange', () => {
   if (hiddenAt && Date.now() - hiddenAt > 30 * 60000 && currentScreen === 'home' && currentSession) {
     homeView = 'week'; viewDate = todayStr(); renderHome();
   }
-  if (document.visibilityState === 'visible') { refreshWhoopOnResume(); checkForUpdate(); }
+  if (document.visibilityState === 'visible') { refreshWhoopOnResume(); refreshCoachData(); checkForUpdate(); }
 });
-window.addEventListener('pageshow', () => refreshWhoopOnResume());
+window.addEventListener('pageshow', () => { refreshWhoopOnResume(); refreshCoachData(); });
 
 function handleWhoopReturn() {
   const params = new URLSearchParams(window.location.search);
@@ -5288,6 +5603,7 @@ async function init() {
   currentSession = session;
   if (session) {
     showAppScreens();
+    refreshCoachData(true);
     await syncFromServer();
     await retryPendingSyncs();
     await loadWhoopState();
@@ -5303,6 +5619,7 @@ async function init() {
     if (newSession && !currentSession) {
       currentSession = newSession;
       showAppScreens();
+      refreshCoachData(true);
       await syncFromServer();
       await retryPendingSyncs();
       await loadWhoopState();
