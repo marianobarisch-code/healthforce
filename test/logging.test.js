@@ -109,7 +109,7 @@ test('pesos con coma, notas, copia hacia adelante, última vez y color de ritmo'
   const win = dom.window;
   try {
     await ready(win);
-    assert.equal(win.document.getElementById('app-version').textContent, '2026.12.16.2');
+    assert.equal(win.document.getElementById('app-version').textContent, '2026.12.17.1');
     assert.equal(win.parseLoggedNumber('22,5'), 22.5);
     assert.equal(win.parseLoggedNumber('22.5'), 22.5);
     assert.equal(win.parseLoggedNumber(''), '');

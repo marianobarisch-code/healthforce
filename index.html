@@ -571,6 +571,7 @@
   <div class="header"><h1>Ajustes</h1></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Conexiones</div>
   <div id="gcal-card"></div>
+  <div id="weight-key-card"></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:18px 0 10px">Entrenamiento</div>
   <div id="voice-cues-card"></div>
   <div id="watch-shortcut-card" style="margin-top:10px"></div>
@@ -578,7 +579,7 @@
     <span style="font-weight:700;font-size:14px">Historial de entrenos</span>
     <span style="color:var(--text-3);font-size:18px">›</span>
   </button>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.16.2</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.17.1</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -1552,7 +1553,14 @@ function loadFood() {
         const mine = (foodPending[row.id] || foodSaved[row.id] > startSeq) && food && (food.plan || []).find(x => x.id === row.id);
         if (mine) row.status = mine.status;
       });
-      food = { saved_at: Date.now(), plan, meals: res[1].data || [], days: res[2].data || [], rules: res[3].data || [] };
+      let weights = (food && food.weights) || [];
+      try {
+        const since = new Date(Date.now() - 60 * 86400000).toISOString();
+        const w = await sb.from('body_weight').select('measured_at,weight_kg').gte('measured_at', since).order('measured_at', { ascending: true }).limit(500);
+        if (w.error) throw w.error;
+        weights = w.data || [];
+      } catch (e) { console.warn('body_weight:', e); }
+      food = { saved_at: Date.now(), plan, meals: res[1].data || [], days: res[2].data || [], rules: res[3].data || [], weights };
       foodError = false; saveFoodCache();
     } catch (e) { console.warn('Comidas:', e); foodError = true; }
     finally {
@@ -1610,11 +1618,52 @@ function renderMeals() {
   }).join('');
   el.innerHTML = `${notice}
     <div class="fd-card pad">${bar('Calorías', t.kcal, t.targetKcal, 'kcal')}${bar('Proteína', t.protein, t.targetProtein, 'g')}<div class="fd-sub" style="margin-top:12px">${dayStatus}</div></div>
+    ${weightCardHTML(d.weights || [])}
     <h2 class="section-title">Menú de hoy</h2>${menu(today)}
     <h2 class="section-title">Menú de mañana</h2>${menu(tomorrow)}
     <h2 class="section-title">Lo que comí hoy</h2>${eaten.length ? `<div class="fd-card">${eatenHTML}</div>` : '<div class="fd-card pad fd-sub">Todavía no hay comidas cargadas hoy. Las carga el coach por chat.</div>'}
     ${rulesBtn}`;
   hydrateMealPhotos(el);
+}
+// Peso (17/12): llega solo desde Apple Health con el atajo al cerrar Femmto.
+function weightCardHTML(ws) {
+  const kg = n => n.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (!ws.length) return `<div class="fd-card pad"><div class="fd-title">Peso</div><div class="fd-sub">Todavía no llegó ningún peso. El atajo se configura en Ajustes.</div></div>`;
+  const last = ws[ws.length - 1], lastT = new Date(last.measured_at).getTime();
+  const avg = (from, to) => { const xs = ws.filter(w => { const t = new Date(w.measured_at).getTime(); return t > from && t <= to; }).map(w => Number(w.weight_kg)); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+  const day = 86400000, now = Date.now(), a7 = avg(now - 7 * day, now), p7 = avg(now - 14 * day, now - 7 * day);
+  const when = new Date(last.measured_at).toLocaleString('es-AR', { timeZone: APP_TZ, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  const diff = a7 != null && p7 != null ? a7 - p7 : null;
+  const trend = diff == null ? '' : ` · ${diff > 0 ? '+' : diff < 0 ? '−' : ''}${kg(Math.abs(diff))} kg vs la semana anterior`;
+  return `<div class="fd-card pad"><div class="fd-total-top" style="margin:0"><span>Peso</span><span><b>${kg(Number(last.weight_kg))}</b> kg</span></div>
+    <div class="fd-sub">${when}${now - lastT > 3 * day ? ' · hace más de 3 días' : ''}</div>
+    ${a7 != null ? `<div class="fd-sub">Promedio 7 días: ${kg(a7)} kg${trend}</div>` : ''}</div>`;
+}
+let weightKey = null, weightKeyBusy = false;
+function renderWeightKeyCard() {
+  const el = document.getElementById('weight-key-card'); if (!el) return;
+  el.innerHTML = `<div class="fd-card pad" style="margin-bottom:16px">
+    <div class="fd-title" style="font-size:14px">Peso desde Apple Health</div>
+    <div class="fd-sub">El atajo que corre al cerrar Femmto manda tu peso con esta llave. Crear una nueva anula la anterior.</div>
+    ${weightKey ? `<input id="weight-key" readonly value="${escAttr(weightKey)}" onclick="this.select()" style="width:100%;margin-top:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px;font:13px ui-monospace,monospace">
+      <div class="fd-sub" style="color:var(--gold)">Copiala ahora y pegala en el atajo: no se vuelve a mostrar. No la compartas.</div>
+      <button class="fd-pill" style="margin-top:10px;width:100%" onclick="copyWeightKey()">Copiar llave</button>`
+    : `<button class="fd-pill" style="margin-top:10px;width:100%" ${weightKeyBusy ? 'disabled' : ''} onclick="createWeightKey()">${weightKeyBusy ? 'Creando…' : 'Crear llave del atajo'}</button>`}
+  </div>`;
+}
+async function createWeightKey() {
+  if (!currentSession) { toast('Iniciá sesión primero', true); return; }
+  weightKeyBusy = true; renderWeightKeyCard();
+  try {
+    const { data, error } = await sb.functions.invoke('weight-ingest', { body: { accion: 'nueva-llave' } });
+    if (error || !data || !data.llave) throw error || new Error('sin llave');
+    weightKey = data.llave;
+  } catch (e) { console.warn('weight-ingest:', e); toast('No se pudo crear la llave', true); }
+  finally { weightKeyBusy = false; renderWeightKeyCard(); }
+}
+async function copyWeightKey() {
+  try { await navigator.clipboard.writeText(weightKey); toast('Llave copiada'); }
+  catch (e) { const i = document.getElementById('weight-key'); if (i) { i.focus(); i.select(); } toast('Mantené apretado y copiá', true); }
 }
 function renderRules() {
   const el = document.getElementById('rules-body'); if (!el) return;
@@ -5294,7 +5343,7 @@ async function loadGcalState() {
 function renderSettings() {
   loadGcalState().then(renderGcalCard);
   renderGcalCard();
-  renderVoiceCuesCard(); renderWatchShortcutCard();
+  renderVoiceCuesCard(); renderWatchShortcutCard(); renderWeightKeyCard();
 }
 
 function relTime(iso) {

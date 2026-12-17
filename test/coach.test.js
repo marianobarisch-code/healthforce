@@ -49,7 +49,7 @@ function makeClient(db) {
       getSession: async () => ({ data: { session: { user: { id: USER_ID, email: 'a@example.com', user_metadata: { has_password: true } } } }, error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
     },
-    functions: { invoke: async () => ({ data: {}, error: null }) },
+    functions: { invoke: async (name, opts) => { db.calls.push({ table: 'fn:' + name, op: 'invoke', payload: opts && opts.body }); return name === 'weight-ingest' && opts && opts.body && opts.body.accion === 'nueva-llave' ? { data: { llave: 'hf_' + 'k'.repeat(43) }, error: null } : { data: {}, error: null }; } },
     storage: { from: bucket => ({ createSignedUrl: async (path, sec) => { db.signed.push([bucket, path, sec]); return { data: { signedUrl: 'https://example.test/' + path }, error: null }; } }) },
     from: query
   };
@@ -225,5 +225,30 @@ test('estado del menú: si falla vuelve atrás, y no pisa lo que cambió el coac
     assert.equal(db.meal_plan[0].status, 'comido'); assert.equal(status(), 'comido');
     db.offline = true; await win.loadFood();
     assert.match(text(win, 'meals-body'), /No se pudo actualizar.*Pescado/);
+  });
+});
+
+test('peso: tarjeta en Comidas con último valor y promedio; sin pesos, avisa dónde configurarlo', async () => {
+  const db = foodDb();
+  db.body_weight = [
+    { measured_at: '2026-12-02T11:00:00Z', weight_kg: 80 }, { measured_at: '2026-12-05T11:00:00Z', weight_kg: 79 },
+    { measured_at: '2026-12-12T11:00:00Z', weight_kg: 78.5 }, { measured_at: '2026-12-16T11:10:00Z', weight_kg: 78.1 }];
+  await app(db, async win => {
+    win.showScreen('meals'); await wait(30);
+    const t = text(win, 'meals-body');
+    assert.match(t, /Peso\s*78,1 kg/); assert.match(t, /Promedio 7 días: 78,3 kg · −0,7 kg vs la semana anterior/);
+  });
+  await app(foodDb(), async win => { win.showScreen('meals'); await wait(30); assert.match(text(win, 'meals-body'), /Todavía no llegó ningún peso/); });
+});
+
+test('peso: la llave del atajo se crea desde Ajustes, se muestra una vez y nunca se guarda', () => {
+  const db = foodDb();
+  return app(db, async win => {
+    win.showScreen('settings');
+    win.document.querySelector('#weight-key-card button').click(); await wait(20);
+    assert.equal(win.document.getElementById('weight-key').value, 'hf_' + 'k'.repeat(43));
+    assert.equal(JSON.stringify(db.calls.filter(c => c.table === 'fn:weight-ingest').map(c => c.payload)), '[{"accion":"nueva-llave"}]');
+    const stored = Object.keys(win.localStorage).map(k => win.localStorage.getItem(k)).join(' ');
+    assert.ok(!stored.includes('hf_kkkk'), 'la llave no queda en el teléfono');
   });
 });
