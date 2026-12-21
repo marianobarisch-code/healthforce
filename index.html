@@ -579,7 +579,7 @@
     <span style="font-weight:700;font-size:14px">Historial de entrenos</span>
     <span style="color:var(--text-3);font-size:18px">›</span>
   </button>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.17.1</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.21.1</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -1151,9 +1151,56 @@ function weekdayOfISO(ds) {
   const day = new Date(Date.UTC(y, m - 1, d, 15, 0, 0)).getUTCDay();
   return day === 0 ? 7 : day;
 }
+// ═══ Agenda del coach (tabla training_schedule, 21/12): qué toca en cada fecha. Solo lectura. ═══
+// Fecha con fila → manda la agenda. Sin fila, o sin datos → WEEKLY_SCHEDULE.
+const SCHEDULE_CACHE_KEY = 'hf_training_schedule';
+let coachSchedule = null; // { 'YYYY-MM-DD': { type_id, variant, label, notes } }
+function readScheduleCache() {
+  try { const c = JSON.parse(localStorage.getItem(SCHEDULE_CACHE_KEY) || 'null'); return c && Array.isArray(c.rows) ? c : null; } catch (e) { return null; }
+}
+function coachScheduleMap() {
+  if (!coachSchedule) {
+    const c = readScheduleCache();
+    coachSchedule = {};
+    ((c && c.rows) || []).forEach(r => {
+      // La fecha se usa tal cual llega, sin new Date(). Un tipo que la app no conoce se ignora.
+      if (!r || !r.date || !DAY_TEMPLATES.some(t => t.type_id === r.type_id)) return;
+      coachSchedule[String(r.date).slice(0, 10)] = { type_id: r.type_id, variant: r.variant || 'full', label: r.label || null, notes: r.notes || null };
+    });
+  }
+  return coachSchedule;
+}
+function scheduleFor(ds) { return coachScheduleMap()[ds] || null; }
+let scheduleLoading = null;
+function loadTrainingSchedule() {
+  if (!currentSession) return Promise.resolve(false);
+  if (scheduleLoading) return scheduleLoading;
+  scheduleLoading = (async () => {
+    try {
+      const { data, error } = await sb.from('training_schedule').select('date,type_id,variant,label,notes,updated_at').gte('date', addDaysISO(todayStr(), -14)).order('date');
+      if (error) throw error;
+      if (!data || !data.length) return false; // vacío: se sigue con la última copia buena
+      const prev = readScheduleCache();
+      const changed = !prev || JSON.stringify(prev.rows) !== JSON.stringify(data);
+      localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify({ saved_at: new Date().toISOString(), rows: data }));
+      if (changed) coachSchedule = null;
+      return changed;
+    } catch (e) { console.warn('training_schedule (se usa la copia guardada):', e); return false; }
+    finally { scheduleLoading = null; }
+  })();
+  return scheduleLoading;
+}
+// Con una fecha: la agenda y, si no hay fila, la semana fija. Con un número (1-7) solo se puede saber la semana fija.
 function scheduledTypeId(wdOrDate) {
-  const wd = typeof wdOrDate === 'number' ? wdOrDate : weekdayOfISO(wdOrDate);
-  return WEEKLY_SCHEDULE[wd] || null;
+  if (typeof wdOrDate === 'number') return WEEKLY_SCHEDULE[wdOrDate] || null;
+  const row = scheduleFor(wdOrDate);
+  return row ? row.type_id : (WEEKLY_SCHEDULE[weekdayOfISO(wdOrDate)] || null);
+}
+// Fila de la agenda para mostrar (nombre y nota). Si cambiaste el día a mano, manda lo tuyo.
+function scheduleShown(ds) { return getPlanOverride(ds) ? null : scheduleFor(ds); }
+function scheduleNameHTML(row, fallback) {
+  const name = escAttr(row.label || fallback);
+  return row.variant === 'short' && !/\bcort[ao]\b|salvataje/i.test(row.label || '') ? `${name}<small style="font-size:.72em;font-weight:600;opacity:.8"> · versión corta</small>` : name;
 }
 function todayStr() { return baDateStr(appNow()); }
 function dateToISO(d) {
@@ -1178,8 +1225,8 @@ function getWeekday(d) {
   return weekdayOfISO(baDateStr(new Date(d)));
 }
 function dayShortName(weekday) { return ['LUN','MAR','MIE','JUE','VIE','SAB','DOM'][weekday-1]; }
-function templatesForWeekday(weekday) {
-  const id = scheduledTypeId(weekday);
+function templatesForDate(ds) {
+  const id = scheduledTypeId(ds);
   if (!id) return [];
   const t = DAY_TEMPLATES.find(tp => tp.type_id === id);
   return t ? [t] : [];
@@ -1555,7 +1602,7 @@ function loadFood() {
       });
       let weights = (food && food.weights) || [];
       try {
-        const since = new Date(Date.now() - 60 * 86400000).toISOString();
+        const since = new Date(appNow().getTime() - 60 * 86400000).toISOString();
         const w = await sb.from('body_weight').select('measured_at,weight_kg').gte('measured_at', since).order('measured_at', { ascending: true }).limit(500);
         if (w.error) throw w.error;
         weights = w.data || [];
@@ -1631,7 +1678,7 @@ function weightCardHTML(ws) {
   if (!ws.length) return `<div class="fd-card pad"><div class="fd-title">Peso</div><div class="fd-sub">Todavía no llegó ningún peso. El atajo se configura en Ajustes.</div></div>`;
   const last = ws[ws.length - 1], lastT = new Date(last.measured_at).getTime();
   const avg = (from, to) => { const xs = ws.filter(w => { const t = new Date(w.measured_at).getTime(); return t > from && t <= to; }).map(w => Number(w.weight_kg)); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
-  const day = 86400000, now = Date.now(), a7 = avg(now - 7 * day, now), p7 = avg(now - 14 * day, now - 7 * day);
+  const day = 86400000, now = appNow().getTime(), a7 = avg(now - 7 * day, now), p7 = avg(now - 14 * day, now - 7 * day);
   const when = new Date(last.measured_at).toLocaleString('es-AR', { timeZone: APP_TZ, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
   const diff = a7 != null && p7 != null ? a7 - p7 : null;
   const trend = diff == null ? '' : ` · ${diff > 0 ? '+' : diff < 0 ? '−' : ''}${kg(Math.abs(diff))} kg vs la semana anterior`;
@@ -1743,13 +1790,14 @@ async function openMealPhoto(path) {
   ov.querySelector('img').src = url;
   ov.classList.add('open');
 }
-// Plan + comidas: al iniciar sesión y al volver a la app.
+// Plan + agenda + comidas: al iniciar sesión y al volver a la app.
 let lastCoachLoad = 0;
 async function refreshCoachData(force) {
   if (!currentSession || (!force && Date.now() - lastCoachLoad < 20000)) return;
   lastCoachLoad = Date.now();
   loadFood();
-  if (await loadTrainingPlan() && (currentScreen === 'home' || currentScreen === 'training')) renderHome();
+  const paint = changed => { if (changed && (currentScreen === 'home' || currentScreen === 'training')) renderHome(); };
+  await Promise.all([loadTrainingPlan().then(paint), loadTrainingSchedule().then(paint)]);
 }
 
 // Botón manual para volver a abrir el modal (por si Safari no preguntó la primera vez)
@@ -1765,8 +1813,8 @@ async function logout() {
   await sb.auth.signOut();
   localStorage.removeItem(STORAGE_KEYS.workouts);
   localStorage.removeItem(STORAGE_KEYS.userExercises);
-  localStorage.removeItem(PLAN_CACHE_KEY); localStorage.removeItem(FOOD_CACHE_KEY);
-  coachPlan = null; coachPlanStale = true; food = null;
+  localStorage.removeItem(PLAN_CACHE_KEY); localStorage.removeItem(FOOD_CACHE_KEY); localStorage.removeItem(SCHEDULE_CACHE_KEY);
+  coachPlan = null; coachPlanStale = true; food = null; coachSchedule = null;
   showLoginScreen();
 }
 
@@ -2183,7 +2231,7 @@ function showLogTrainingModal() {
   document.getElementById('log-date').value = ds;
   const plan = getDayPlan(ds);
   if (plan.length) sel.value = plan[0];
-  else { const tpls = templatesForWeekday(weekdayOfISO(ds)); if (tpls.length && tpls[0].category !== 'rest') sel.value = tpls[0].type_id; }
+  else { const tpls = templatesForDate(ds); if (tpls.length && tpls[0].category !== 'rest') sel.value = tpls[0].type_id; }
   document.getElementById('modal-log-training').classList.add('open');
 }
 function confirmLogTraining() {
@@ -2227,7 +2275,7 @@ function renderWeekCal() {
     const isToday = dateStr === todayStr();
     const completed = workoutsForDate(dateStr).length > 0;
     const div = document.createElement('div');
-    const tpls = templatesForWeekday(i+1);
+    const tpls = templatesForDate(dateStr);
     const hasSession = tpls.length > 0;
     div.className = 'cal-day' + (isToday ? ' today' : '') + (completed ? ' completed' : '') + (!hasSession && !completed ? ' no-session' : '');
     div.innerHTML = `<div class="label">${dayShortName(i+1)}</div><div class="num">${d.getDate()}</div>`;
@@ -2257,8 +2305,8 @@ const STRENGTH_TYPES = new Set(['upper-a','upper-b','day3','day1','day2','day4',
 const UPPER_TYPES = new Set(['upper-a','upper-b','day1','day2','day4']);
 const CATEGORY_LABELS = { strength: 'Gym', cardio_intervals: 'Cardio', cardio_steady: 'Cardio', sport: 'Deporte', mobility: 'Movilidad', rest: 'Descanso' };
 
-// Planned activities per weekday (1=Mon..7=Sun) from DAY_TEMPLATES
-function plannedForWeekday(wd) { return templatesForWeekday(wd).filter(t => t.category !== 'rest'); }
+// Lo programado para una fecha (agenda del coach o semana fija), sin contar descanso
+function plannedForDate(ds) { return templatesForDate(ds).filter(t => t.category !== 'rest'); }
 
 // Get what was actually done on a specific date
 function actualForDate(dateStr) {
@@ -2283,7 +2331,7 @@ function buildWeekPlan() {
     d.setDate(d.getDate() + i);
     const dateStr = dateToISO(d);
     const wd = i + 1; // 1=Mon
-    const planned = plannedForWeekday(wd);
+    const planned = plannedForDate(dateStr);
     const done = actualForDate(dateStr);
     const isPast = dateStr < todayDate;
     const isToday = dateStr === todayDate;
@@ -2375,6 +2423,11 @@ function buildWeekPlan() {
   const futureDaysOnly = weekDays.filter(d => d.isFuture);
   futureDaysOnly.forEach(day => {
     day.suggestions = [];
+    // Fecha con agenda del coach: va lo que dice, aunque ese tipo se repita en la semana
+    if (scheduleFor(day.dateStr)) {
+      day.suggestions = day.planned.map(p => p.type_id);
+      return;
+    }
     // First try to assign what was originally planned for this day
     const originalPlanned = day.planned.filter(p => remaining.includes(p.type_id));
     originalPlanned.forEach(p => {
@@ -2386,9 +2439,9 @@ function buildWeekPlan() {
     });
   });
 
-  // Un día que no se hizo no se reasigna: cada fecha conserva WEEKLY_SCHEDULE.
+  // Un día que no se hizo no se reasigna: cada fecha conserva lo suyo (agenda o WEEKLY_SCHEDULE).
   futureDaysOnly.forEach(day => {
-    if (day.suggestions.length === 0 && scheduledTypeId(day.wd) === 'rest') day.isRest = true;
+    if (day.suggestions.length === 0 && scheduledTypeId(day.dateStr) === 'rest') day.isRest = true;
   });
 
   return weekDays;
@@ -2476,7 +2529,9 @@ function renderDateBar() {
 
 // Qué hay en un día: lo hecho + lo pendiente. Lo usan la semana y el día, así nunca se contradicen.
 function dayItems(ds) {
-  const mk = (id, done) => { const t = DAY_TEMPLATES.find(tp => tp.type_id === id); return { type_id: id, name: t ? t.name : id, category: t ? t.category : '', done }; };
+  const row = scheduleShown(ds);
+  // name ya va listo para HTML: el label del coach solo nombra a la sesión agendada, no a otra que hayas registrado
+  const mk = (id, done) => { const t = DAY_TEMPLATES.find(tp => tp.type_id === id); const base = t ? t.name : id; return { type_id: id, name: row && row.type_id === id ? scheduleNameHTML(row, base) : base, category: t ? t.category : '', done }; };
   const doneIds = [...new Set(workoutsForDate(ds).map(w => w.type_id))];
   const planIds = getDayPlan(ds);
   return [...doneIds.map(id => mk(id, true)), ...planIds.filter(id => !doneIds.includes(id)).map(id => mk(id, false))];
@@ -2493,7 +2548,8 @@ function renderHomeWeek() {
     const all = dayItems(ds);
     const done = all.filter(a => a.done), pending = all.filter(a => !a.done);
     const shown = isPast && done.length ? done : all; // pasado: manda lo que se hizo
-    const name = shown.length ? shown.map(a => a.name).join(' + ') : (scheduledTypeId(ds) === 'rest' ? 'Descanso' : (isPast ? 'Sin entrenar' : 'Descanso'));
+    const row = scheduleShown(ds);
+    const name = shown.length ? shown.map(a => a.name).join(' + ') : (scheduledTypeId(ds) === 'rest' ? (row ? scheduleNameHTML(row, 'Descanso') : 'Descanso') : (isPast ? 'Sin entrenar' : 'Descanso'));
     const status = !shown.length ? '' : (done.length && (isPast || !pending.length)) ? '✓ Hecho' : isPast ? 'No realizado' : isToday ? 'Pendiente' : '';
     const photo = workoutPhoto(shown.length ? shown[0].type_id : 'rest');
     html += `<button type="button" class="wk-card${isToday ? ' today' : ''}${status === '✓ Hecho' ? ' done' : ''}" onclick="pickDay('${ds}')">
@@ -4482,7 +4538,7 @@ function queueHead() {
   return id && id !== 'rest' ? id : null;
 }
 
-// Plan del día: override manual (hf_plan_<fecha>) > día especial > WEEKLY_SCHEDULE.
+// Plan del día: override manual (hf_plan_<fecha>) > día especial > agenda del coach (training_schedule) > WEEKLY_SCHEDULE.
 // No usa la cola: saltar un entreno no mueve los días siguientes.
 function planKey(ds) { return 'hf_plan_' + ds; }
 function getDayPlan(ds) {
@@ -5288,6 +5344,8 @@ function renderTodayActivities() {
   const isToday = ds === todayStr(), isFuture = ds > todayStr();
   const items = dayItems(ds);
   const pending = items.filter(a => !a.done), doneItems = items.filter(a => a.done);
+  const row = scheduleShown(ds); // agenda del coach: nombre y nota del día
+  const restName = row && row.type_id === 'rest' && row.label ? escAttr(row.label) : '';
   const hero = (onclick, label, sub) => `<button class="log-training-hero" style="margin-bottom:10px" onclick="${onclick}">
       <div class="log-training-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
       <div class="log-training-hero-text"><div class="log-training-hero-label">${label}</div><div class="log-training-hero-sub">${sub}</div></div>
@@ -5307,15 +5365,16 @@ function renderTodayActivities() {
 
   const heroHTML = pending.length
     ? pending.map(a => hero(`openSessionPreview('${a.type_id}','${ds}')`, label, a.name)).join('')
-    : doneItems.length || isFuture ? '' : hero('showLogTrainingModal()', label, isToday ? 'Hoy es descanso · elegí qué hacer' : 'Elegí qué entrenaste');
-  const restHTML = isFuture && !items.length ? `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px;color:var(--text-3);font-size:13px">Día de descanso.</div>` : '';
+    : doneItems.length || isFuture ? '' : hero('showLogTrainingModal()', label, isToday ? `${restName || 'Hoy es descanso'} · elegí qué hacer` : 'Elegí qué entrenaste');
+  const restHTML = isFuture && !items.length ? `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px;color:var(--text-3);font-size:13px">${restName || 'Día de descanso'}.</div>` : '';
+  const notesHTML = row && row.notes ? `<div class="coach-note" style="color:var(--text-2);font-size:13px;line-height:1.45;margin:0 4px 12px;white-space:pre-line;overflow-wrap:anywhere">${escAttr(row.notes)}</div>` : '';
 
   const links = [];
   if (!isFuture && doneItems.length && !pending.length) links.push(link('showLogTrainingModal()', '+ Log otro'));
   if (ds >= todayStr()) links.push(link(`openChangePlan('${ds}')`, 'Cambiar'));
   if (isToday) pending.filter(a => WEEK_SEQUENCE.includes(a.type_id)).forEach(a => links.push(link(`skipSession('${a.type_id}')`, pending.length > 1 ? 'Saltear ' + a.name : 'Saltear')));
   const guard = isToday && queueGuardNote ? `<div style="color:var(--text-3);font-size:12px;margin-bottom:8px">${queueGuardNote}</div>` : '';
-  const inner = `${doneHTML}${heroHTML}${restHTML}${guard}<div style="display:flex;gap:18px;justify-content:center;margin-bottom:14px">${links.join('')}</div>`;
+  const inner = `${doneHTML}${heroHTML}${restHTML}${notesHTML}${guard}<div style="display:flex;gap:18px;justify-content:center;margin-bottom:14px">${links.join('')}</div>`;
 
   const notice = (ds === todayStr()) ? (weeklyCoachHTML() + dayAfterCheckHTML() + recoveryHintHTML()) : ''; // 11/12: sin "quedó sin hacer" ni la card de Fase 1
   el.innerHTML = `<div style="margin-bottom:16px">

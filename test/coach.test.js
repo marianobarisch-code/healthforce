@@ -38,7 +38,7 @@ function makeClient(db) {
       in: (k, vs) => { st.f.push(r => vs.includes(r[k])); return b; },
       update: p => { st.op = 'update'; st.payload = p; return b; },
       insert: p => { st.op = 'insert'; st.payload = p; return b; }, delete: () => { st.op = 'delete'; return b; },
-      limit: () => b, gte: () => b, lte: () => b, not: () => b, is: () => b, neq: () => b,
+      limit: () => b, gte: (k, v) => { st.f.push(r => r[k] >= v); return b; }, lte: () => b, not: () => b, is: () => b, neq: () => b,
       single: async () => ({ data: null, error: null }), maybeSingle: async () => ({ data: null, error: null }),
       then: (ok, ko) => new Promise(r => setTimeout(r, 2)).then(run).then(res => db.slowRead && st.op === 'select' ? new Promise(r => setTimeout(() => r(res), db.slowRead)) : res).then(ok, ko)
     };
@@ -251,4 +251,54 @@ test('peso: la llave del atajo se crea desde Ajustes, se muestra una vez y nunca
     const stored = Object.keys(win.localStorage).map(k => win.localStorage.getItem(k)).join(' ');
     assert.ok(!stored.includes('hf_kkkk'), 'la llave no queda en el teléfono');
   });
+});
+
+// ── Agenda del coach (training_schedule). Semana inventada: lunes 14 a domingo 20/12; hoy es miércoles 16. ──
+const sch = (date, type_id, label = null, notes = null, variant = 'full') => ({ date, type_id, variant, label, notes, updated_at: 'x' });
+const AGENDA = () => [
+  sch('2026-12-14', 'piernas', 'Piernas de prueba'), sch('2026-12-15', 'padel', 'Pádel'),
+  sch(HOY, 'tiron', 'Sesión <i>A</i>', 'Nota <b>de hoy</b>'), sch(MAN, 'mobility', 'Recuperar', 'Caminar'),
+  sch('2026-12-18', 'rest', 'Descanso activo', 'Nada'), sch('2026-12-19', 'empuje', null, null, 'short'), sch('2026-12-20', 'piernas', 'Piernas corto', null, 'short')];
+const names = win => [...win.document.querySelectorAll('#home-week .wk-name')].map(e => e.textContent);
+const FIJA = ['Upper A', 'Pádel', 'Upper B', 'Lower', 'Motor', 'Upper C', 'Descanso'];
+
+test('agenda: manda por fecha en Home, día, Log Training y Training; sin fila, la semana fija', () => {
+  const db = { training_schedule: AGENDA() };
+  return app(db, async win => {
+    assert.deepEqual(names(win), ['Piernas de prueba', 'Pádel', 'Sesión <i>A</i>', 'Recuperar', 'Descanso activo', 'Upper B · versión corta', 'Piernas corto'], 'texto escapado y marca corta solo si el label no lo dice');
+    assert.equal(win.scheduledTypeId(3), 'empuje', 'con número de día: semana fija');
+    win.pickDay(HOY);
+    assert.match(text(win, 'today-activities'), /Sesión <i>A<\/i>.*Nota <b>de hoy<\/b>/);
+    win.showLogTrainingModal(); assert.equal(win.document.getElementById('log-type').value, 'tiron'); win.closeModal('modal-log-training');
+    win.pickDay('2026-12-18'); assert.match(text(win, 'today-activities'), /Descanso activo\..*Nada/);
+    win.showScreen('training');
+    const wk = J(win, "buildWeekPlan().map(d => d.isFuture || d.isToday ? d.suggestions : d.planned.map(p => p.type_id))");
+    assert.deepEqual(wk, [['piernas'], ['padel'], ['tiron'], ['mobility'], [], ['empuje'], ['piernas']], 'un tipo repetido en la semana no se pierde');
+    win.showScreen('home'); win.eval("homeView = 'week'; viewDate = '2026-12-28'; renderHome()"); assert.deepEqual(names(win), FIJA);
+    win.eval("viewDate = '2026-11-10'; renderHome()"); assert.deepEqual(names(win), FIJA);
+    assert.ok(db.calls.filter(c => c.table === 'training_schedule').every(c => c.op === 'select'), 'solo lectura');
+  });
+});
+
+test('agenda: "Cambiar" y lo registrado mandan sobre el nombre del coach', () => app({ training_schedule: AGENDA() }, async win => {
+  win.setDayPlan(MAN, ['z2']); win.renderHome();
+  assert.equal(names(win)[3], 'Motor');
+  win.pickDay(MAN); assert.ok(!text(win, 'today-activities').includes('Caminar'), 'la nota era de la otra sesión');
+  win.eval("homeView = 'week'");
+  win.saveWorkouts([{ type_id: 'natacion', date: '2026-12-15', sets: {} }, { type_id: 'piernas', date: '2026-12-14', sets: {} }]); win.renderHome();
+  assert.deepEqual(names(win).slice(0, 2), ['Piernas de prueba', 'Swimming']);
+}));
+
+test('agenda sin conexión: caché; caché rota o vacía, semana fija; respuesta vacía no borra; un cambio se ve al volver', async () => {
+  let saved; const db = { training_schedule: AGENDA() };
+  await app(db, async win => {
+    saved = win.localStorage.getItem('hf_training_schedule');
+    db.training_schedule[3] = sch(MAN, 'z2', 'Otra cosa');
+    await win.refreshCoachData(true); assert.equal(names(win)[3], 'Otra cosa');
+    win.confirm = () => true; win.eval("sb.auth.signOut = async () => ({})"); await win.logout();
+    assert.equal(win.localStorage.getItem('hf_training_schedule'), null); assert.equal(win.scheduledTypeId(HOY), 'empuje');
+  });
+  await app({ offline: true }, async win => { assert.equal(names(win)[0], 'Piernas de prueba'); }, { hf_training_schedule: saved });
+  await app({ training_schedule: [] }, async win => { assert.equal(names(win)[0], 'Piernas de prueba'); }, { hf_training_schedule: saved });
+  for (const bad of [null, '{roto', '{"rows":[null,{"date":"2026-12-16","type_id":"desconocido"}]}']) await app({ offline: true }, async win => { assert.deepEqual(names(win), FIJA); }, bad ? { hf_training_schedule: bad } : {});
 });
