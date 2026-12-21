@@ -319,6 +319,9 @@
     .exercise-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
     .exercise-card { background: var(--surface); border-radius: var(--radius); padding: 14px; border: 1px solid var(--border); }
     .exercise-card.superset { border-color: var(--accent-2); }
+    .ss-link-row { height: 0; margin: -5px 0; position: relative; z-index: 2; display: flex; justify-content: center; }
+    .ss-link-btn { position: absolute; top: -12px; background: var(--bg); border: 1px solid var(--border); color: var(--text-3); border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; line-height: 16px; cursor: pointer; }
+    .ss-link-btn.on { border-color: var(--accent-2); color: var(--accent-2); }
     .exercise-card.completed { border-color: var(--success); }
     .exercise-header { display: flex; justify-content: space-between; align-items: flex-start; cursor: pointer; gap: 10px; }
     .drag-handle { width: 28px; height: 36px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text-3); cursor: grab; touch-action: none; margin: -6px 0 -6px -4px; }
@@ -581,7 +584,7 @@
     <span style="font-weight:700;font-size:14px">Historial de entrenos</span>
     <span style="color:var(--text-3);font-size:18px">›</span>
   </button>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.21.4</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.21.5</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -2956,6 +2959,146 @@ function swapTo(exId, next) {
   toast(`⇄ ${draftExName(currentDayTypeId, d, next)}`);
 }
 
+// ── Superseries de la sesión (21/12): armar o desarmar en el momento, SOLO para este entreno.
+// El plan trae ss_group; currentDraft.ss_overrides = { idBase: 'none' | 'g<n>' } lo pisa (idBase = el original
+// si hubo "Cambiar", así el reemplazo hereda la superserie). Un bloque = ejercicios CONSECUTIVOS con el mismo grupo.
+// Se guarda con saveDraft (sobrevive recargas y bloqueos). training_plan no se toca.
+function ssBase(d, id) { return ((d && d.swap_origin) || {})[id] || id; }
+function ssGroupOf(typeId, d, id) {
+  const ov = (d && d.ss_overrides) || {}, k = ssBase(d, id);
+  if (ov[k] != null) return ov[k] === 'none' ? null : 'o:' + ov[k];
+  const g = (draftMeta(typeId, d, id) || {}).ss_group;
+  return g ? 'p:' + g : null;
+}
+function draftBlocks(typeId, d) {
+  const out = [];
+  ((d && d.exercise_order) || []).forEach(id => {
+    const g = ssGroupOf(typeId, d, id), last = out[out.length - 1];
+    if (g && last && last.g === g) last.ids.push(id); else out.push({ g, ids: [id] });
+  });
+  return out;
+}
+// SS1, SS2… para cada bloque de 2 o más, en el orden del día
+function ssLabels(typeId, d) {
+  const lab = {}; let n = 0;
+  draftBlocks(typeId, d).forEach(b => { if (b.ids.length > 1) { n++; b.ids.forEach(id => { lab[id] = 'SS' + n; }); } });
+  return lab;
+}
+function ssSetGroup(d, ids, g) { d.ss_overrides = d.ss_overrides || {}; ids.forEach(id => { d.ss_overrides[ssBase(d, id)] = g; }); }
+function ssNewGroup(d) { d.ss_seq = (d.ss_seq || 0) + 1; return 'g' + d.ss_seq; }
+function ssSetGroupOrNone(d, ids) { if (ids.length) ssSetGroup(d, ids, ids.length > 1 ? ssNewGroup(d) : 'none'); }
+function ssPending(id) {
+  const st = sessState();
+  return !((st && st.skipped) || []).includes(id) && (currentDraft.sets[id] || []).some(x => !sessSetDone(x));
+}
+// Une el bloque de a con el ejercicio b: b pasa a ir justo después del bloque de a.
+function ssJoin(a, b) {
+  const d = currentDraft; if (!d || !d.exercise_order || a === b) return;
+  const blocks = draftBlocks(currentDayTypeId, d);
+  const ba = blocks.find(x => x.ids.includes(a)), bb = blocks.find(x => x.ids.includes(b));
+  if (!ba || !bb || ba === bb) return;
+  const order = d.exercise_order;
+  order.splice(order.indexOf(b), 1);
+  order.splice(order.indexOf(ba.ids[ba.ids.length - 1]) + 1, 0, b);
+  ssSetGroupOrNone(d, bb.ids.filter(x => x !== b)); // lo que queda del bloque viejo de b
+  ssSetGroup(d, [...ba.ids, b], ssNewGroup(d));
+  if (document.getElementById('modal-ss')) closeModal('modal-ss');
+  ssAfterChange(a, true);
+  toast(`⚡ Superserie: ${[...ba.ids, b].map(id => draftExName(currentDayTypeId, d, id)).join(' + ')}`);
+}
+// Separa todo el bloque de a en ejercicios sueltos.
+function ssSplit(a) {
+  const d = currentDraft; if (!d) return;
+  const blk = draftBlocks(currentDayTypeId, d).find(x => x.ids.includes(a));
+  if (!blk || blk.ids.length < 2) return;
+  ssSetGroup(d, blk.ids, 'none');
+  ssAfterChange(a, false);
+  toast('Superserie separada');
+}
+// Rutina: el 🔗 entre el ejercicio idx y el siguiente une los dos bloques o los separa en ese punto.
+function ssLinkToggle(idx) {
+  const d = currentDraft, order = (d && d.exercise_order) || [];
+  const a = order[idx], b = order[idx + 1]; if (!a || !b) return;
+  const blocks = draftBlocks(currentDayTypeId, d);
+  const ba = blocks.find(x => x.ids.includes(a)), bb = blocks.find(x => x.ids.includes(b));
+  if (ba === bb) { const cut = ba.ids.indexOf(a) + 1; ssSetGroupOrNone(d, ba.ids.slice(0, cut)); ssSetGroupOrNone(d, ba.ids.slice(cut)); }
+  else ssSetGroup(d, [...ba.ids, ...bb.ids], ssNewGroup(d));
+  ssAfterChange(a, false);
+}
+function ssAfterChange(a, reordered) {
+  const d = currentDraft;
+  d.confirmed = true; // elegido a mano: no se rearma solo
+  saveDraft(currentDayTypeId, currentDayDate, d);
+  const st = sessState();
+  if (st && st.phase === 'work') {
+    // Unida durante el descanso: si ahora toca el compañero en la misma ronda, va sin descanso (A → B → descanso).
+    const nx = sessNext(st);
+    if (st.restEnd && nx && nx.blk.ids.includes(a)) {
+      const skip = new Set(st.skipped || []);
+      const round = blockRounds(nx.blk.ids.filter(id => !skip.has(id)))[nx.rd] || [];
+      if (round.some(x => sessSetDone(currentDraft.sets[x.id][x.r]))) { st.restEnd = null; st.beep10 = false; restCueDisarm(); }
+    }
+    sessSave(st);
+    if (st.restEnd) restPushSync(st);
+  }
+  const inSession = typeof dayPaneIdx !== 'undefined' && dayPaneIdx === 1;
+  if (reordered) { renderStrengthDay(currentDayTypeId, currentDayDate); if (inSession) dayPaneGo(1, false); }
+  else { refreshSsLinks(); if (document.getElementById('session-pane')) sessRender(true); }
+}
+// Botón del modo Entrenar: "⚡ Superserie con…" o "✕ Separar superserie" para el ejercicio que toca.
+function ssSessionBtnHTML(exId) {
+  const blk = draftBlocks(currentDayTypeId, currentDraft).find(x => x.ids.includes(exId));
+  if (!blk) return '';
+  if (blk.ids.length > 1) return `<button class="sx-link" onclick="ssSplit('${exId}')">✕ Separar superserie</button>`;
+  return ssCandidates(exId).length ? `<button class="sx-link" onclick="openSsPicker('${exId}')">⚡ Superserie con…</button>` : '';
+}
+// Pendientes del día fuera del bloque de a: primero los que vienen después (el siguiente arriba de todo).
+function ssCandidates(a) {
+  const order = currentDraft.exercise_order, i = order.indexOf(a);
+  const blk = draftBlocks(currentDayTypeId, currentDraft).find(x => x.ids.includes(a));
+  const ids = [...order.slice(i + 1), ...order.slice(0, i)];
+  return ids.filter(id => !(blk && blk.ids.includes(id)) && ssPending(id));
+}
+function openSsPicker(a) {
+  const c = ssCandidates(a); if (!c.length) return;
+  let ov = document.getElementById('modal-ss');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'modal-ss'; ov.className = 'modal-overlay';
+    ov.onclick = e => { if (e.target === ov) closeModal('modal-ss'); };
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `<div class="modal" style="padding:20px 18px 24px">
+    <div style="font-size:20px;font-weight:800;margin-bottom:4px">Superserie con…</div>
+    <div style="color:var(--text-2);font-size:13px;margin-bottom:14px">${draftExName(currentDayTypeId, currentDraft, a)} + el que elijas, alternando ronda por ronda. Solo para hoy.</div>
+    ${c.map((id, k) => {
+      const sets = currentDraft.sets[id] || [], left = sets.filter(x => !sessSetDone(x)).length;
+      return `<button class="sx-btn2" style="text-align:left;margin-bottom:8px" onclick="ssJoin('${a}','${id}')">${draftExName(currentDayTypeId, currentDraft, id)}${k === 0 ? ' · el siguiente' : ''}<div style="color:var(--text-3);font-size:12px;font-weight:600;margin-top:2px">${left} ${left === 1 ? 'serie' : 'series'} por hacer</div></button>`;
+    }).join('')}
+    <button class="sx-link" onclick="closeModal('modal-ss')">Cancelar</button>
+  </div>`;
+  ov.classList.add('open');
+}
+// Rutina: etiquetas SS, borde violeta y los 🔗 entre tarjetas (se recalcula también después de arrastrar).
+function refreshSsLinks() {
+  const list = document.querySelector('#day-content .exercise-list');
+  if (!list || !currentDraft) return;
+  list.querySelectorAll('.ss-link-row').forEach(x => x.remove());
+  const lab = ssLabels(currentDayTypeId, currentDraft);
+  const cards = [...list.querySelectorAll('.exercise-card')];
+  cards.forEach((card, i) => {
+    const id = card.dataset.exid, tag = card.querySelector('.ss-lab');
+    card.classList.toggle('superset', !!lab[id]);
+    if (tag) { tag.textContent = lab[id] || ''; tag.style.display = lab[id] ? '' : 'none'; }
+    const next = cards[i + 1]; if (!next) return;
+    const idx = currentDraft.exercise_order.indexOf(id);
+    if (idx < 0 || currentDraft.exercise_order[idx + 1] !== next.dataset.exid) return;
+    const on = !!lab[id] && lab[id] === lab[next.dataset.exid];
+    const row = document.createElement('div'); row.className = 'ss-link-row';
+    row.innerHTML = `<button type="button" class="ss-link-btn${on ? ' on' : ''}" onclick="ssLinkToggle(${idx})" title="${on ? 'Separar la superserie' : 'Unir en superserie'}">${on ? '🔗 separar' : '🔗 unir'}</button>`;
+    card.after(row);
+  });
+}
+
 // La rutina está escrita en RIR; en pantalla se muestra en RPE 1-5, la escala que se carga
 // (RPE 5 = fallo, 4 = quedaba 1 rep, 3 = quedaban 2, 2 = quedaban 3).
 function rpeTarget(rir) {
@@ -3035,7 +3178,7 @@ function renderStrengthDay(typeId, dateStr) {
     const meta = draftMeta(typeId, draft, exId);
     const isSwap = !!(draft.swap_origin || {})[exId]; // las notas y el porqué son del original: no se muestran en el reemplazo
     const sets = draft.sets[exId] || [];
-    const ssTag = meta && meta.ss_group ? `<span class="ss-tag">SS${meta.ss_group}</span>` : '';
+    const ssTag = `<span class="ss-tag ss-lab" style="display:none"></span>`; // lo completa refreshSsLinks
     const isFirst = idx === 0;
     const isLast = idx === draft.exercise_order.length - 1;
     const cue = (typeId === 'piernas' && meta)
@@ -3086,7 +3229,7 @@ function renderStrengthDay(typeId, dateStr) {
     const history = getHistoricalRecords(exId, dateStr);
 
     html += `
-      <div class="exercise-card${meta && meta.ss_group ? ' superset' : ''}" data-exid="${exId}">
+      <div class="exercise-card" data-exid="${exId}">
         <div class="exercise-header" onclick="toggleExercise('${exId}')">
           <div class="drag-handle" title="Arrastrar para reordenar" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></div>
           <div class="exercise-info">
@@ -3132,15 +3275,19 @@ function renderStrengthDay(typeId, dateStr) {
 let exerciseSortable = null;
 function initExerciseSortable() {
   const list = document.querySelector('#day-content .exercise-list');
+  refreshSsLinks();
   if (!list || typeof Sortable === 'undefined') return;
   if (exerciseSortable) { try { exerciseSortable.destroy(); } catch (e) {} }
   exerciseSortable = Sortable.create(list, {
     handle: '.drag-handle',
     animation: 150,
+    draggable: '.exercise-card',
     onEnd: () => {
       const ids = [...list.querySelectorAll('.exercise-card')].map(c => c.dataset.exid);
       currentDraft.exercise_order = ids;
       saveDraft(currentDayTypeId, currentDayDate, currentDraft);
+      refreshSsLinks();
+      if (document.getElementById('session-pane')) sessRender(true);
     }
   });
 }
@@ -4886,12 +5033,13 @@ function openSessionPreview(typeId, ds) {
   if (sessState() || workoutForTypeAndDate(typeId, ds)) { openDay(typeId, ds); return; } // ya empezado o hecho
   let ov = document.getElementById('session-preview');
   if (!ov) { ov = document.createElement('div'); ov.id = 'session-preview'; ov.className = 'modal-overlay'; document.body.appendChild(ov); }
+  const ssLab = ssLabels(typeId, currentDraft);
   const rows = currentDraft.exercise_order.map(id => {
     const m = sessMeta(id), sets = currentDraft.sets[id] || [];
     const w = sets.length ? (sets[0].weight ?? '') : '';
     const sug = suggestNextSession(id, m.reps || '', ds);
     const arrow = sug ? ({ up: '<span style="color:var(--success)">↑ subir</span>', down: '<span style="color:var(--gold)">↓ bajar</span>', maintain: '<span style="color:var(--accent-2)">= mantener</span>', first: '<span>★ base</span>' }[sug.action] || '') : '';
-    const ss = m.ss_group ? `<span class="ss-tag">SS${m.ss_group}</span> ` : '';
+    const ss = ssLab[id] ? `<span class="ss-tag">${ssLab[id]}</span> ` : '';
     return `<div class="pv-row" data-ex="${id}">
       <div class="pv-head"><div class="pv-name">${ss}${sessExName(id)}${pendingTag(m, (currentDraft.swap_origin || {})[id])}</div><button class="pv-del" onclick="this.closest('.pv-row').classList.toggle('removed')" title="Quitar / volver a poner">×</button></div>
       <div class="pv-sub">${[sessTarget(id).rpe, m.rest ? '⏱ ' + m.rest : '', arrow].filter(Boolean).join(' · ')}</div>
@@ -5197,7 +5345,8 @@ function sessRender(force) {
       ${lastTimeReference(nx.exId, currentDayDate) ? `<div class="sx-sub" style="margin-top:8px">${escAttr(lastTimeReference(nx.exId, currentDayDate))}</div>` : ''}
       ${sessUpcomingHTML(st, nx)}
       ${sessNoteHTML(st.lastEx || [])}
-      <button class="sx-link" onclick="swapExercise('${nx.exId}')">⇄ Cambiar ${sessExName(nx.exId)}</button></div>`;
+      <button class="sx-link" onclick="swapExercise('${nx.exId}')">⇄ Cambiar ${sessExName(nx.exId)}</button>
+      ${ssSessionBtnHTML(nx.exId)}</div>`;
   } else if (st.phase === 'work' && nx) {
     const s = currentDraft.sets[nx.exId][nx.r], t = sessTarget(nx.exId);
     const partner = nx.blk.ss ? nx.blk.ids.filter(id => id !== nx.exId && (currentDraft.sets[id] || []).some(x => !sessSetDone(x))).map(sessExName).join(' + ') : '';
@@ -5213,6 +5362,7 @@ function sessRender(force) {
       <button class="sx-big" onclick="sessLogSet()">✓ Serie hecha</button>
       ${sessNoteHTML([nx.exId])}
       <div style="display:flex;gap:8px;margin-top:12px"><button class="sx-btn2" onclick="swapExercise('${nx.exId}')">⇄ Cambiar</button><button class="sx-btn2" onclick="sessSkipExercise()">Saltear</button></div>
+      ${ssSessionBtnHTML(nx.exId)}
       ${sessUpcomingHTML(st, nx)}</div>`;
   } else {
     main = `<div class="sx-card" style="text-align:center"><div class="sx-kicker" style="color:var(--success)">✓ Entrenamiento completo</div>
@@ -5242,24 +5392,16 @@ function paceSetDur(exId, meta) {
 // Plan: lista de bloques (ejercicio solo o superserie) con inicio/fin planificados en minutos
 function pacePlan() {
   if (!currentDraft || !currentDraft.exercise_order) return [];
-  const order = currentDraft.exercise_order;
   const blocks = [];
-  let i = 0;
-  while (i < order.length) {
-    const exId = order[i];
-    const meta = sessMeta(exId);
-    const group = meta.ss_group;
-    const ids = [exId];
-    if (group) { let j = i + 1; while (j < order.length) { const mj = sessMeta(order[j]); if (mj.ss_group === group) { ids.push(order[j]); j++; } else break; } }
+  draftBlocks(currentDayTypeId, currentDraft).forEach(({ ids }) => {
     const metas = ids.map(sessMeta);
     const sets = Math.max(...ids.map((id, k) => ((currentDraft.sets[id] || []).length) || metas[k].sets || 3));
     const roundDur = ids.reduce((a, id, k) => a + paceSetDur(id, metas[k]), 0);
     const rest = Math.max(...metas.map(restSecondsOf)) / 60;
     const aprox = ids.length === 1 ? (metas[0].aprox || 0) : 0;
     const dur = aprox * PACE.aproxDur + sets * roundDur + Math.max(0, sets - 1) * rest;
-    blocks.push({ ids, names: ids.map(id => (findExercise(id) || { name: id }).name), sets, rest, dur, ss: !!group });
-    i += ids.length;
-  }
+    blocks.push({ ids, names: ids.map(id => (findExercise(id) || { name: id }).name), sets, rest, dur, ss: ids.length > 1 });
+  });
   let t = 0;
   blocks.forEach((b, k) => { if (k > 0) t += PACE.transition; b.start = t; t += b.dur; b.end = t; });
   return blocks;
