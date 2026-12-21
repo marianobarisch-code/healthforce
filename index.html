@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Healthforce">
   <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -573,13 +574,14 @@
   <div id="gcal-card"></div>
   <div id="weight-key-card"></div>
   <div style="color:var(--text-2);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:18px 0 10px">Entrenamiento</div>
-  <div id="voice-cues-card"></div>
+  <div id="rest-sound-card"></div>
+  <div id="rest-push-card"></div>
   <div id="watch-shortcut-card" style="margin-top:10px"></div>
   <button type="button" onclick="showScreen('analytics')" style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;text-align:left;color:inherit;cursor:pointer">
     <span style="font-weight:700;font-size:14px">Historial de entrenos</span>
     <span style="color:var(--text-3);font-size:18px">›</span>
   </button>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.21.1</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.21.2</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -1066,7 +1068,7 @@ function buildCoachPlan(rows, today) {
     const list = byType[type].filter(r => (Number(r.version) || 0) === top).sort((a, b) => a.position - b.position);
     if (list.some(r => !r.exercise_id || !(Number(r.sets) > 0))) return; // fila incompleta: ese día sale del código
     map[type] = list.map(r => {
-      const p = { id: r.exercise_id, sets: Number(r.sets), reps: txt(r.reps), rir: txt(r.rir), rest: txt(r.rest), ss_group: r.ss_group == null ? null : r.ss_group, notes: txt(r.notes), why: txt(r.why) };
+      const p = { id: r.exercise_id, sets: Number(r.sets), reps: txt(r.reps), rir: txt(r.rir), rest: txt(r.rest), rest_seconds: Number(r.rest_seconds) > 0 ? Number(r.rest_seconds) : null, ss_group: r.ss_group == null ? null : r.ss_group, notes: txt(r.notes), why: txt(r.why) };
       if (r.display_name != null) p.name = txt(r.display_name);
       if (r.aprox) p.aprox = Number(r.aprox);
       if (r.pending_confirmation) p.pending = true;
@@ -3316,108 +3318,232 @@ function tmrBeep(freq, ms) {
 }
 function tmrVibrate(pat) { try { navigator.vibrate && navigator.vibrate(pat); } catch (e) {} }
 
-// Voz en el descanso (en-US). Reemplaza el beep de los 15" mientras está prendida,
-// para no apilar tono + frase. Cada aviso suena una sola vez y vibra por si el teléfono está en silencio.
-const REST_VOICE_CUES = [
-  { sec: 60, say: 'One minute' },
-  { sec: 30, say: 'Thirty seconds' },
-  { sec: 10, say: 'Ten seconds' },
-  { sec: 3, say: 'Get ready' }
+// ── Sonido en los descansos (21/12). En iPhone speechSynthesis y Web Audio se cortan seguido; un <audio>
+// con un WAV cortito, desbloqueado en el primer toque, es lo más confiable con la app abierta.
+// audioSession 'ambient': se mezcla con Spotify / Apple Music en vez de cortarlos (respeta el modo silencio).
+// Con la pantalla bloqueada iOS congela la web y no suena nada: para eso está el aviso push (restPush*).
+const REST_SOUND_KEY = 'hf_rest_sound'; // '0' = sin sonido
+const REST_SOUNDS = { // [frecuencia Hz, duración ms, silencio después ms]
+  warn: [[880, 140, 110], [880, 140, 0]],               // pre-aviso a los 10": dos pitidos
+  tick: [[1046, 90, 0]],                                // 3, 2, 1
+  go: [[1046, 170, 50], [1318, 170, 50], [1568, 560, 0]], // 0:00: a trabajar
+  start: [[660, 90, 0]]
+};
+// Cada aviso suena una sola vez, dentro de su ventana. Si la app vuelve tarde (pantalla bloqueada), no suena
+// un "3" a destiempo; el final suena solo si pasaron menos de 20" (si no, ya avisó la notificación).
+const REST_CUES = [
+  { sec: 10, snd: 'warn', until: 3.5 },
+  { sec: 3, snd: 'tick', until: 2 },
+  { sec: 2, snd: 'tick', until: 1 },
+  { sec: 1, snd: 'tick', until: 0 },
+  { sec: 0, snd: 'go', until: -20 }
 ];
-const VOICE_CUES_KEY = 'hf_voice_cues';
-let restVoiceState = null, restVoiceTimer = null, restVoicePaused = false, restVoicePrimed = false;
-function voiceCuesOn() { return localStorage.getItem(VOICE_CUES_KEY) !== '0'; }
-function restVoicePrime() {
-  if (restVoicePrimed || !voiceCuesOn()) return;
-  const synth = window.speechSynthesis;
-  if (!synth || typeof SpeechSynthesisUtterance !== 'function') return;
-  try {
-    const u = new SpeechSynthesisUtterance(' ');
-    u.lang = 'en-US';
-    u.volume = 0;
-    synth.speak(u);
-    restVoicePrimed = true;
-  } catch (e) {}
+let restCueState = null, restCueTimer = null, restCuePaused = false;
+let restAudio = {}, restAudioUnlocked = false;
+function restSoundOn() { return localStorage.getItem(REST_SOUND_KEY) !== '0'; }
+function restWav(tones) {
+  const rate = 22050, parts = tones.map(([f, ms, gap]) => [f, Math.round(rate * ms / 1000), Math.round(rate * (gap || 0) / 1000)]);
+  const n = parts.reduce((a, p) => a + p[1] + p[2], 0);
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  let o = 44;
+  parts.forEach(([f, len, gap]) => {
+    const fade = Math.min(len / 2, rate * 0.008);
+    for (let i = 0; i < len; i++, o += 2) v.setInt16(o, Math.round(Math.sin(2 * Math.PI * f * i / rate) * Math.min(1, i / fade, (len - i) / fade) * 0.8 * 32767), true);
+    o += gap * 2; // silencio (el buffer ya viene en cero)
+  });
+  return new Blob([v.buffer], { type: 'audio/wav' });
 }
-function restVoiceSay(text) {
-  const synth = window.speechSynthesis;
-  if (!synth || typeof SpeechSynthesisUtterance !== 'function') return;
-  try {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US';
-    synth.speak(u);
-  } catch (e) {}
-  tmrVibrate([200]);
+function restAudioEl(name) {
+  if (restAudio[name] !== undefined) return restAudio[name];
+  let a = null;
+  try { if (typeof Audio === 'function' && window.URL && URL.createObjectURL) { a = new Audio(URL.createObjectURL(restWav(REST_SOUNDS[name]))); a.preload = 'auto'; } } catch (e) { a = null; }
+  return (restAudio[name] = a);
 }
-function restVoiceCancelSpeech() {
-  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+function restAudioSession() { try { if (navigator.audioSession && navigator.audioSession.type !== 'ambient') navigator.audioSession.type = 'ambient'; } catch (e) {} }
+// iOS deja reproducir un <audio> sin que lo toques solo si ese mismo <audio> ya arrancó desde un toque.
+function restSoundUnlock() {
+  if (restAudioUnlocked || !restSoundOn()) return;
+  restAudioSession();
+  let ok = false;
+  Object.keys(REST_SOUNDS).forEach(k => {
+    const a = restAudioEl(k); if (!a) return;
+    try {
+      a.muted = true;
+      const p = a.play(); ok = true;
+      const done = () => { try { a.pause(); a.currentTime = 0; } catch (e) {} a.muted = false; };
+      if (p && p.then) p.then(done, () => { a.muted = false; }); else done();
+    } catch (e) { a.muted = false; }
+  });
+  try { if (!tmrAudio) tmrAudio = new (window.AudioContext || window.webkitAudioContext)(); if (tmrAudio.resume) tmrAudio.resume(); } catch (e) {}
+  restAudioUnlocked = ok;
 }
-function restVoiceClearTimer() {
-  if (restVoiceTimer) { clearInterval(restVoiceTimer); restVoiceTimer = null; }
+function restSoundFallback(name) {
+  let t = 0;
+  (REST_SOUNDS[name] || []).forEach(([f, ms, gap]) => { setTimeout(() => tmrBeep(f, ms), t); t += ms + (gap || 0); });
 }
-function restVoiceDisarm() {
-  restVoiceClearTimer();
-  restVoiceState = null;
-  restVoicePaused = false;
-  restVoiceCancelSpeech();
-}
-function restVoiceComplete() {
-  restVoiceClearTimer();
-  restVoiceState = null;
-  restVoicePaused = false;
-}
-function restVoiceRealign() {
-  if (!restVoiceState) return;
-  const left = (restVoiceState.end - Date.now()) / 1000;
-  for (const cue of REST_VOICE_CUES) {
-    if (cue.sec !== 3 && restVoiceState.total < cue.sec - 0.05) restVoiceState.fired.add(cue.sec);
-    else if (left > cue.sec) restVoiceState.fired.delete(cue.sec);
+function restSoundPlay(name) {
+  if (!restSoundOn() || !REST_SOUNDS[name]) return;
+  restAudioSession();
+  const a = restAudioEl(name);
+  let played = false;
+  if (a) {
+    try {
+      a.muted = false; a.currentTime = 0;
+      const p = a.play(); played = true;
+      if (p && p.catch) p.catch(() => restSoundFallback(name));
+    } catch (e) { played = false; }
   }
+  if (!played) restSoundFallback(name);
+  tmrVibrate(name === 'go' ? [400] : name === 'warn' ? [150, 100, 150] : [60]); // Android; el iPhone no vibra desde la web
 }
-function restVoiceArm(totalSec, endMs) {
-  restVoiceClearTimer();
-  restVoiceCancelSpeech();
-  restVoicePaused = false;
+function restCueClearTimer() { if (restCueTimer) { clearInterval(restCueTimer); restCueTimer = null; } }
+function restCueDisarm() { restCueClearTimer(); restCueState = null; restCuePaused = false; restPushCancel(); }
+function restCueComplete() { restCueClearTimer(); restCueState = null; restCuePaused = false; }
+function restCueRealign() {
+  if (!restCueState) return;
+  const left = (restCueState.end - Date.now()) / 1000;
+  REST_CUES.forEach(c => {
+    if (c.snd === 'warn' && restCueState.total < c.sec + 2) restCueState.fired.add(c.sec); // 10" de descanso: sin pre-aviso
+    else if (left > c.sec) restCueState.fired.delete(c.sec);
+  });
+}
+function restCueArm(totalSec, endMs) {
+  restCueClearTimer();
+  restCuePaused = false;
   const total = Number(totalSec) || 0;
-  if (!voiceCuesOn() || total <= 0 || !endMs) { restVoiceState = null; return; }
-  restVoiceState = { end: endMs, total, fired: new Set() };
-  restVoiceRealign();
-  restVoicePoll();
-  restVoiceTimer = setInterval(restVoicePoll, 250);
+  if (total <= 0 || !endMs) { restCueState = null; return; }
+  restCueState = { end: endMs, total, fired: new Set() };
+  restCueRealign();
+  restCuePoll();
+  restCueTimer = setInterval(restCuePoll, 250);
 }
-function restVoicePoll() {
-  if (!restVoiceState || restVoicePaused || !voiceCuesOn()) return;
-  const left = (restVoiceState.end - Date.now()) / 1000;
-  const total = restVoiceState.total;
-  const fired = restVoiceState.fired;
-  for (const cue of REST_VOICE_CUES) {
-    if (fired.has(cue.sec)) continue;
-    if (cue.sec !== 3 && total < cue.sec - 0.05) { fired.add(cue.sec); continue; }
-    const hit = (cue.sec === 3 && total < 3) ? left <= 0.5 : (left <= cue.sec && left > cue.sec - 1.5);
-    if (!hit) continue;
-    fired.add(cue.sec);
-    restVoiceSay(cue.say);
+function restCuePoll() {
+  if (!restCueState || restCuePaused) return;
+  const left = (restCueState.end - Date.now()) / 1000, fired = restCueState.fired;
+  for (const c of REST_CUES) {
+    if (fired.has(c.sec)) continue;
+    if (left <= c.sec && left > c.until) { fired.add(c.sec); restSoundPlay(c.snd); }
   }
-  if (left <= 0) restVoiceComplete();
+  // Con la app a la vista suena el tono: la notificación se cancela para no avisar dos veces.
+  if (left <= 2 && document.visibilityState === 'visible') restPushCancel();
+  if (fired.has(0) || left <= -20) restCueComplete();
 }
-function restVoiceFollow(st) {
-  if (!voiceCuesOn()) return;
+function restCueFollow(st) {
   if (!st || st.phase !== 'work' || !st.restEnd) return;
   if ((st.restEnd - Date.now()) / 1000 <= 0) return;
-  if (restVoiceState && restVoiceState.end === st.restEnd) { restVoicePaused = !!st.pausedAt; return; }
-  restVoiceArm(st.restTotal || Math.max(1, (st.restEnd - Date.now()) / 1000), st.restEnd);
-  restVoicePaused = !!st.pausedAt;
+  if (restCueState && restCueState.end === st.restEnd) { restCuePaused = !!st.pausedAt; return; }
+  restCueArm(st.restTotal || Math.max(1, (st.restEnd - Date.now()) / 1000), st.restEnd);
+  restCuePaused = !!st.pausedAt;
 }
-function renderVoiceCuesCard() {
-  const el = document.getElementById('voice-cues-card'); if (!el) return;
-  const on = voiceCuesOn();
-  el.innerHTML = `<button type="button" onclick="toggleVoiceCues()" style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;gap:12px;margin-bottom:14px;text-align:left;color:inherit;cursor:pointer">
+function renderRestSoundCard() {
+  const el = document.getElementById('rest-sound-card'); if (!el) return;
+  const on = restSoundOn();
+  el.innerHTML = `<button type="button" onclick="toggleRestSound()" style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;gap:12px;margin-bottom:10px;text-align:left;color:inherit;cursor:pointer">
     <div style="flex:1;min-width:0">
-      <div style="font-weight:700;font-size:14px">Voz en los descansos</div>
-      <div style="color:var(--text-3);font-size:12px;margin-top:2px">One minute, thirty seconds, ten seconds y get ready. Vibra si el teléfono está en silencio.</div>
+      <div style="font-weight:700;font-size:14px">Sonido en los descansos</div>
+      <div style="color:var(--text-3);font-size:12px;margin-top:2px">Dos pitidos a los 10", 3-2-1 y un tono largo al terminar. Suena junto con tu música, no la corta. Con el iPhone en silencio no suena.</div>
     </div>
     <span style="flex:none;background:${on ? 'var(--accent)' : 'var(--surface-2)'};color:${on ? '#0a0a0a' : 'var(--text-2)'};border-radius:999px;padding:6px 12px;font-weight:800;font-size:12px">${on ? 'Sí' : 'No'}</span>
   </button>`;
+}
+function toggleRestSound() {
+  localStorage.setItem(REST_SOUND_KEY, restSoundOn() ? '0' : '1');
+  if (restSoundOn()) { restSoundUnlock(); restSoundPlay('go'); }
+  renderRestSoundCard();
+}
+
+// ── Aviso con la pantalla bloqueada (21/12): notificación del sistema (Web Push) a la hora exacta.
+// Al empezar cada descanso la app le pide a la función rest-alarm de Supabase que la mande; si cambiás el
+// descanso (±30, pausa, saltear) se reprograma o se cancela. Solo en la app instalada en la pantalla de inicio.
+const REST_PUSH_KEY = 'hf_push_rest';         // '1' = activado en este teléfono
+const REST_PUSH_ARMED_KEY = 'hf_push_armed';  // hay una alarma pendiente en el servidor
+const VAPID_PUBLIC = 'BJ3G3EXy8wGUnyl0ZPVYBvR-GvZ1Tp6liD_J1gLvFpw-dotDgEdQ-QyCpGWOoW5TSrd8wLHzpQw2wBuoTN49eoU';
+let restPushQ = Promise.resolve();
+function restPushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function restPushOn() { return localStorage.getItem(REST_PUSH_KEY) === '1' && restPushSupported() && Notification.permission === 'granted'; }
+// En fila: un "cancelar" nunca le gana a un "programar" anterior.
+function restPushCall(body) {
+  const run = () => (sb && currentSession ? sb.functions.invoke('rest-alarm', { body }) : Promise.resolve({ data: null, error: 'sin sesión' }))
+    .then(r => (r && !r.error ? r.data : null), () => null);
+  const p = restPushQ.then(run, run);
+  restPushQ = p.then(() => {}, () => {});
+  return p;
+}
+function restPushSchedule(endMs, title, text) {
+  if (!restPushOn() || !endMs) return;
+  localStorage.setItem(REST_PUSH_ARMED_KEY, '1');
+  restPushCall({ accion: 'programar', fire_at: Math.round(endMs), titulo: title || 'Descanso terminado', texto: text || 'A trabajar' });
+}
+function restPushCancel() {
+  if (localStorage.getItem(REST_PUSH_ARMED_KEY) !== '1') return;
+  localStorage.removeItem(REST_PUSH_ARMED_KEY);
+  restPushCall({ accion: 'cancelar' });
+}
+// Programa el aviso del descanso que está corriendo (o lo cancela si no hay descanso o está en pausa).
+function restPushSync(st) {
+  if (!st || st.phase !== 'work' || !st.restEnd || st.pausedAt) { restPushCancel(); return; }
+  const nx = sessNext(st);
+  const text = nx ? `Próxima: ${sessExName(nx.exId)} · serie ${nx.r + 1} de ${nx.n}` : 'A trabajar';
+  restPushSchedule(st.restEnd, '⏱ Descanso terminado', text);
+}
+function b64uBytes(s) {
+  const b = atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(b, c => c.charCodeAt(0));
+}
+async function restPushSubscription() {
+  const reg = await (navigator.serviceWorker.getRegistration() || null) || await navigator.serviceWorker.register('sw.js');
+  const ready = await navigator.serviceWorker.ready;
+  return (await ready.pushManager.getSubscription()) ||
+    ready.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUBLIC) });
+}
+async function restPushEnable() {
+  try {
+    const perm = await Notification.requestPermission(); // tiene que salir directo del toque
+    if (perm !== 'granted') { toast('Sin permiso: no se activó'); renderRestPushCard(); return; }
+    const sub = await restPushSubscription();
+    const r = await restPushCall({ accion: 'suscribir', sub: sub.toJSON() });
+    if (!r || !r.ok) throw new Error('no se pudo guardar');
+    localStorage.setItem(REST_PUSH_KEY, '1');
+    toast('Avisos activados ✓');
+  } catch (e) { toast('No se pudo activar: ' + ((e && e.message) || e)); }
+  renderRestPushCard();
+}
+function restPushDisable() { restPushCancel(); localStorage.removeItem(REST_PUSH_KEY); renderRestPushCard(); }
+function restPushTest() {
+  if (!restPushOn()) return;
+  restPushSchedule(Date.now() + 10000, 'Prueba de aviso ✓', 'Así te va a avisar cuando termine el descanso');
+  toast('Bloqueá el iPhone: en 10" suena');
+}
+// Si iOS renovó la suscripción, se vuelve a guardar sola (una vez por apertura).
+let restPushChecked = false;
+async function restPushRefresh() {
+  if (restPushChecked || !restPushOn() || !currentSession) return;
+  restPushChecked = true;
+  try { const sub = await restPushSubscription(); await restPushCall({ accion: 'suscribir', sub: sub.toJSON() }); } catch (e) { restPushChecked = false; }
+}
+function renderRestPushCard() {
+  const el = document.getElementById('rest-push-card'); if (!el) return;
+  const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  let txt, btns = '';
+  if (!restPushSupported()) txt = standalone ? 'Este iPhone no permite avisos web (hace falta iOS 16.4 o más).' : 'Abrí Healthforce desde el ícono de la pantalla de inicio para activarlo.';
+  else if (Notification.permission === 'denied') txt = 'Las notificaciones están bloqueadas: Ajustes del iPhone → Notificaciones → Healthforce → Permitir.';
+  else if (restPushOn()) {
+    txt = 'Activado: al terminar el descanso suena y vibra aunque la pantalla esté bloqueada o estés en otra app.';
+    btns = `<button type="button" onclick="restPushTest()" style="flex:1;background:var(--accent);color:#0a0a0a;border:none;border-radius:999px;padding:9px 12px;font-weight:800;font-size:13px">Probar</button>
+      <button type="button" onclick="restPushDisable()" style="flex:none;background:none;border:1px solid var(--border);border-radius:999px;color:var(--text-2);padding:9px 14px;font-size:13px;font-weight:700">Desactivar</button>`;
+  } else {
+    txt = 'Para que suene y vibre aunque bloquees la pantalla o cambies de app. Te va a pedir permiso de notificaciones.';
+    btns = `<button type="button" onclick="restPushEnable()" style="flex:1;background:var(--accent);color:#0a0a0a;border:none;border-radius:999px;padding:9px 12px;font-weight:800;font-size:13px">Activar</button>`;
+  }
+  el.innerHTML = `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px">
+    <div style="font-weight:700;font-size:14px">Aviso con pantalla bloqueada</div>
+    <div style="color:var(--text-3);font-size:12px;margin-top:2px">${txt}</div>
+    ${btns ? `<div style="display:flex;gap:8px;margin-top:10px">${btns}</div>` : ''}
+  </div>`;
 }
 // ── Apple Watch vía Atajos (14/12): una web no puede iniciar un workout; un Atajo del iPhone sí.
 // Al tocar "Iniciar entrenamiento" se abre shortcuts://run-shortcut con el nombre guardado.
@@ -3455,17 +3581,17 @@ function saveWatchShortcutName(v) {
   localStorage.setItem(WATCH_SC_KEY, String(v || '').trim() || 'Start Workout');
   toast('Atajo guardado ✓'); renderWatchShortcutCard();
 }
-function toggleVoiceCues() {
-  const next = !voiceCuesOn();
-  localStorage.setItem(VOICE_CUES_KEY, next ? '1' : '0');
-  if (!next) restVoiceDisarm();
-  else restVoicePrime();
-  renderVoiceCuesCard();
-}
+// Pantalla encendida durante el entreno. iOS suelta el bloqueo al salir de la app: se vuelve a pedir al volver.
+let tmrWakeWanted = false;
 async function tmrKeepAwake(on) {
+  tmrWakeWanted = !!on;
   try {
-    if (on && 'wakeLock' in navigator) tmrWakeLock = await navigator.wakeLock.request('screen');
-    else if (tmrWakeLock) { tmrWakeLock.release(); tmrWakeLock = null; }
+    if (on) {
+      if (!('wakeLock' in navigator) || (tmrWakeLock && !tmrWakeLock.released) || document.visibilityState !== 'visible') return;
+      const lock = await navigator.wakeLock.request('screen');
+      tmrWakeLock = lock;
+      if (lock.addEventListener) lock.addEventListener('release', () => { if (tmrWakeLock === lock) tmrWakeLock = null; });
+    } else if (tmrWakeLock) { const lock = tmrWakeLock; tmrWakeLock = null; await lock.release(); }
   } catch (e) {}
 }
 function startIntervalTimer() {
@@ -4678,12 +4804,11 @@ suggestNextSession = function (exId, repsRange, dateStr) {
 // ═══ MODO ENTRENAMIENTO (pedido 11/12) ═══
 // Log training → ventana para confirmar/modificar el día → pantalla partida en dos (swipe):
 // izquierda la rutina (carga manual de siempre), derecha "Entrenar": 10' de movilidad y después
-// serie por serie, con descansos automáticos (2,5' pesados · 1,5' superseries/simples),
-// beep a los 10" del final, pausa y progreso en vivo. Todo por timestamps (sobrevive a bloquear
+// serie por serie, con el descanso de cada ejercicio del plan (rest_seconds; 21/12),
+// pitidos a los 10" y 3-2-1 al final, pausa y progreso en vivo. Todo por timestamps (sobrevive a bloquear
 // la pantalla o cerrar la app). Estado por día en hf_session_<tipo>_<fecha>.
 const SESSION_MOBILITY_MIN = 10;
-const SESSION_REST = { heavy: 150, light: 90 };
-const SESSION_WARN_SEC = 15; // aviso: faltan 15" para arrancar a trabajar
+const SESSION_WARN_SEC = 10; // pre-aviso: faltan 10" (pitidos y número en color)
 let sessTimerId = null, sessViewKey = '';
 function sessKey() { return 'hf_session_' + currentDayTypeId + '_' + currentDayDate; }
 function sessState() { try { return JSON.parse(localStorage.getItem(sessKey()) || 'null'); } catch (e) { return null; } }
@@ -4710,10 +4835,8 @@ function blockRounds(ids) {
   ids.forEach(id => { const sets = currentDraft.sets[id] || []; setRounds(sets).forEach((rd, r) => { (out[rd] = out[rd] || []).push({ id, r }); }); });
   return Array.from(out, x => x || []);
 }
-function sessRestFor(block) {
-  if (block.ss) return SESSION_REST.light;
-  return paceRestMin(sessMeta(block.ids[0])) >= 2 ? SESSION_REST.heavy : SESSION_REST.light;
-}
+// Descanso de un bloque: el del plan de cada ejercicio; en superserie, el más largo de la ronda.
+function sessRestFor(block) { return Math.max(...block.ids.map(id => restSecondsOf(sessMeta(id)))); }
 function sessFmt(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
 // Próxima serie: bloque por bloque; en superserie alterna A → B por ronda.
 function sessNext(st) {
@@ -4785,8 +4908,8 @@ function sessCounts(st) {
   (currentDraft.exercise_order || []).forEach(id => { if (skip.has(id)) return; (currentDraft.sets[id] || []).forEach(s => { total++; if (sessSetDone(s)) done++; }); });
   return { total, done };
 }
-function sessBeep10() { tmrBeep(880, 150); setTimeout(() => tmrBeep(880, 150), 300); tmrVibrate([150, 100, 150]); }
-function sessBeepGo() { tmrBeep(1320, 450); tmrVibrate([400]); }
+function sessBeep10() { restSoundPlay('warn'); }
+function sessBeepGo() { restSoundPlay('go'); }
 
 // ── Paso 1: ventana para confirmar / modificar ──
 function openSessionPreview(typeId, ds) {
@@ -4883,8 +5006,8 @@ function sessMount() {
   if (sessTimerId) clearInterval(sessTimerId);
   sessTimerId = setInterval(sessTick, 500);
   const st = sessState();
-  restVoiceFollow(st);
-  if (st && st.phase !== 'done') dayPaneGo(1, false);
+  restCueFollow(st);
+  if (st && st.phase !== 'done') { dayPaneGo(1, false); tmrKeepAwake(true); }
 }
 function sessUnmount() { if (sessTimerId) { clearInterval(sessTimerId); sessTimerId = null; } }
 function sessTick() {
@@ -4898,23 +5021,16 @@ function sessTick() {
       if (left <= 0) { st.phase = 'work'; st.beep10 = false; sessBeepGo(); ch = true; }
     } else if (st.phase === 'work' && st.restEnd) {
       const left = (st.restEnd - now) / 1000;
-      restVoiceFollow(st);
-      // Con la voz prendida, "Ten seconds" y "Get ready" ocupan el lugar del beep de 15" y del beep final.
-      if (!voiceCuesOn() && left <= SESSION_WARN_SEC && left > 0 && !st.beep10) { st.beep10 = true; sessBeep10(); ch = true; }
-      if (left <= 0) {
-        st.restEnd = null; st.beep10 = false;
-        if (voiceCuesOn()) restVoiceComplete(); else sessBeepGo();
-        ch = true;
-      }
+      restCueFollow(st); // los pitidos los maneja restCuePoll (sigue sonando aunque cambies de pantalla)
+      if (left <= 0) { st.restEnd = null; st.beep10 = false; ch = true; }
     }
     if (ch) sessSave(st);
   }
   sessRender();
 }
 function sessStart() {
-  restVoicePrime();
-  try { if (!tmrAudio) tmrAudio = new (window.AudioContext || window.webkitAudioContext)(); if (tmrAudio.resume) tmrAudio.resume(); } catch (e) {}
-  tmrBeep(660, 90); // desbloquea el audio en iPhone (tiene que salir de un toque)
+  restSoundUnlock(); // desbloquea el audio en iPhone (tiene que salir de un toque)
+  restSoundPlay('start');
   tmrKeepAwake(true);
   const now = Date.now();
   sessSave({ start: now, phase: 'mobility', mobEnd: now + SESSION_MOBILITY_MIN * 60000, skipped: [] });
@@ -4929,10 +5045,10 @@ function sessTogglePause() {
     if (st.restEnd) st.restEnd += d;
     if (st.mobEnd) st.mobEnd += d;
     st.pausedAt = null;
-    if (restVoiceState && st.restEnd) { restVoiceState.end = st.restEnd; restVoiceRealign(); }
-    restVoicePaused = false;
-  } else { st.pausedAt = Date.now(); restVoicePaused = true; }
-  sessSave(st); sessRender(true);
+    if (restCueState && st.restEnd) { restCueState.end = st.restEnd; restCueRealign(); }
+    restCuePaused = false;
+  } else { st.pausedAt = Date.now(); restCuePaused = true; }
+  sessSave(st); restPushSync(st); sessRender(true);
 }
 function sessAddRest(sec) {
   const st = sessState(); if (!st || !st.restEnd) return;
@@ -4940,11 +5056,11 @@ function sessAddRest(sec) {
   if (left <= 0) { sessSkipRest(); return; } // −30" con menos de 30" por delante: se terminó el descanso
   st.restEnd += sec * 1000; st.restTotal = Math.max(1, (st.restTotal || 90) + sec);
   if (left > SESSION_WARN_SEC) st.beep10 = false;
-  if (restVoiceState) { restVoiceState.end = st.restEnd; restVoiceState.total = st.restTotal; if (!st.pausedAt) restVoiceRealign(); }
-  else if (!st.pausedAt) restVoiceArm(st.restTotal, st.restEnd);
-  sessSave(st); sessRender(true);
+  if (restCueState) { restCueState.end = st.restEnd; restCueState.total = st.restTotal; if (!st.pausedAt) restCueRealign(); }
+  else if (!st.pausedAt) restCueArm(st.restTotal, st.restEnd);
+  sessSave(st); restPushSync(st); sessRender(true);
 }
-function sessSkipRest() { const st = sessState(); if (!st) return; st.restEnd = null; st.beep10 = false; restVoiceDisarm(); sessSave(st); sessRender(true); }
+function sessSkipRest() { const st = sessState(); if (!st) return; st.restEnd = null; st.beep10 = false; restCueDisarm(); sessSave(st); sessRender(true); }
 function sessSkipExercise() {
   const st = sessState(); const nx = st && sessNext(st); if (!nx) return;
   if (!confirm(`¿Saltear ${sessExName(nx.exId)}?`)) return;
@@ -4956,7 +5072,7 @@ function sessEndNow() {
   const st = sessState(); if (!st) return;
   if (!confirm('¿Terminar el entrenamiento acá?')) return;
   st.phase = 'done'; st.end = Date.now(); st.restEnd = null; st.pausedAt = null;
-  restVoiceDisarm();
+  restCueDisarm();
   sessSave(st); sessRender(true);
 }
 function sessLogSet() {
@@ -4971,15 +5087,15 @@ function sessLogSet() {
   saveDraft(currentDayTypeId, currentDayDate, currentDraft);
   refreshSetsForExercise(nx.exId); updateExerciseCompletion(nx.exId);
   const after = sessNext(st);
-  if (!after) { st.phase = 'done'; st.end = Date.now(); st.restEnd = null; restVoiceDisarm(); }
-  else if (after.b === nx.b && after.rd === nx.rd) { st.restEnd = null; restVoiceDisarm(); } // superserie: al compañero sin descanso
-  else { const r = sessRestFor(nx.blk); st.restEnd = Date.now() + r * 1000; st.restTotal = r; st.beep10 = false; restVoiceArm(r, st.restEnd); restVoicePrime(); }
-  sessSave(st); sessRender(true);
+  if (!after) { st.phase = 'done'; st.end = Date.now(); st.restEnd = null; restCueDisarm(); }
+  else if (after.b === nx.b && after.rd === nx.rd) { st.restEnd = null; restCueDisarm(); } // superserie: al compañero sin descanso
+  else { const r = sessRestFor(nx.blk); st.restEnd = Date.now() + r * 1000; st.restTotal = r; st.beep10 = false; restCueArm(r, st.restEnd); restSoundUnlock(); restPushSync(st); }
+  sessSave(st); tmrKeepAwake(st.phase !== 'done'); sessRender(true);
 }
 async function sessFinish() {
   const st = sessState();
   if (st) currentDraft.duration_minutes = Math.max(1, Math.round(((st.end || Date.now()) - st.start) / 60000));
-  tmrKeepAwake(false);
+  restCueDisarm(); tmrKeepAwake(false);
   await finishWorkout();
 }
 // Reiniciar: borra lo cargado HOY en este día (series, notas, cambios, reloj). No toca entrenos ya guardados.
@@ -5004,7 +5120,7 @@ function openSessionReset() {
 function sessReset() {
   const code = document.getElementById('reset-code');
   if (!code || code.value.trim() !== '1234') return;
-  sessSave(null); sessUnmount(); restVoiceDisarm(); tmrKeepAwake(false);
+  sessSave(null); sessUnmount(); restCueDisarm(); tmrKeepAwake(false);
   clearDraft(currentDayTypeId, currentDayDate);
   closeModal('modal-reset');
   renderStrengthDay(currentDayTypeId, currentDayDate);
@@ -5144,9 +5260,14 @@ function sessRender(force) {
 // ═══ Helpers de tiempos por serie/bloque (los usa el modo Entrenar: sessSchedule / sessNext).
 // El widget flotante "Ritmo de sesión" se retiró el 14/12 (lo reemplazó el modo Entrenar).
 const PACE = { setDur: 0.75, setDurUni: 1.4, aproxDur: 1.6, transition: 1, defaultRest: 2 };
-function paceRestMin(meta) {
-  const m = ((meta && meta.rest) || '').replace(',', '.').match(/([\d.]+)/);
-  return m ? parseFloat(m[1]) : PACE.defaultRest;
+// Descanso en segundos: rest_seconds del plan del coach; si no viene, el texto ("2,5-3'" = 150", "90\"" = 90");
+// si tampoco hay texto, 2'. En un rango se toma el mínimo, como hace el coach en rest_seconds.
+function restSecondsOf(meta) {
+  const n = Number(meta && meta.rest_seconds);
+  if (n > 0) return Math.round(n);
+  const m = String((meta && meta.rest) || '').replace(/,/g, '.').match(/(\d+(?:\.\d+)?)(?:\s*-\s*\d+(?:\.\d+)?)?\s*("|”|″|seg|s\b)?/i);
+  if (!m) return PACE.defaultRest * 60;
+  return Math.round(parseFloat(m[1]) * (m[2] ? 1 : 60));
 }
 function paceSetDur(exId, meta) {
   if (isTimeBased(exId)) { const m = ((meta && meta.reps) || '').match(/(\d+)\s*-?\s*(\d+)?/); const s = m ? parseInt(m[2] || m[1], 10) : 45; return s / 60 + 0.3; }
@@ -5167,7 +5288,7 @@ function pacePlan() {
     const metas = ids.map(sessMeta);
     const sets = Math.max(...ids.map((id, k) => ((currentDraft.sets[id] || []).length) || metas[k].sets || 3));
     const roundDur = ids.reduce((a, id, k) => a + paceSetDur(id, metas[k]), 0);
-    const rest = paceRestMin(metas[0]);
+    const rest = Math.max(...metas.map(restSecondsOf)) / 60;
     const aprox = ids.length === 1 ? (metas[0].aprox || 0) : 0;
     const dur = aprox * PACE.aproxDur + sets * roundDur + Math.max(0, sets - 1) * rest;
     blocks.push({ ids, names: ids.map(id => (findExercise(id) || { name: id }).name), sets, rest, dur, ss: !!group });
@@ -5402,7 +5523,7 @@ async function loadGcalState() {
 function renderSettings() {
   loadGcalState().then(renderGcalCard);
   renderGcalCard();
-  renderVoiceCuesCard(); renderWatchShortcutCard(); renderWeightKeyCard();
+  renderRestSoundCard(); renderRestPushCard(); renderWatchShortcutCard(); renderWeightKeyCard();
 }
 
 function relTime(iso) {
@@ -5681,14 +5802,14 @@ async function checkForUpdate() {
 }
 
 let hiddenAt = 0;
-document.addEventListener('pointerdown', () => restVoicePrime(), true);
+document.addEventListener('pointerdown', () => restSoundUnlock(), true);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
   // Reabrir la PWA después de 30' = abrirla de nuevo: semana actual (salvo en medio de un entreno)
   if (hiddenAt && Date.now() - hiddenAt > 30 * 60000 && currentScreen === 'home' && currentSession) {
     homeView = 'week'; viewDate = todayStr(); renderHome();
   }
-  if (document.visibilityState === 'visible') { refreshWhoopOnResume(); refreshCoachData(); checkForUpdate(); }
+  if (document.visibilityState === 'visible') { refreshWhoopOnResume(); refreshCoachData(); checkForUpdate(); if (tmrWakeWanted) tmrKeepAwake(true); restPushRefresh(); }
 });
 window.addEventListener('pageshow', () => { refreshWhoopOnResume(); refreshCoachData(); });
 
@@ -5745,6 +5866,9 @@ async function init() {
 
 init();
 checkForUpdate();
+// Service worker: solo para el aviso con la pantalla bloqueada (no guarda caché).
+if ('serviceWorker' in navigator && /^https:|^http:\/\/(localhost|127\.0\.0\.1)/.test(location.href)) navigator.serviceWorker.register('sw.js').catch(() => {});
+setTimeout(restPushRefresh, 4000);
 </script>
 </body>
 </html>

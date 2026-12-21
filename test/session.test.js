@@ -175,11 +175,11 @@ test('descanso: −30, +30, cerca del final y en pausa', () => withApp(async win
   open(win, 'tiron');
   win.sessLogSet();
   const left = () => win.eval('(s => s.restEnd ? Math.round((s.restEnd - (s.pausedAt || Date.now())) / 1000) : null)(sessState())');
-  assert.equal(left(), 150);
-  win.sessAddRest(-30); assert.equal(left(), 120);
-  win.sessAddRest(30); assert.equal(left(), 150);
-  win.sessTogglePause(); win.sessAddRest(-30); assert.equal(left(), 120); win.sessTogglePause();
-  for (let i = 0; i < 3; i++) win.sessAddRest(-30);
+  assert.equal(left(), 180, "press inclinado: el descanso del plan (3')");
+  win.sessAddRest(-30); assert.equal(left(), 150);
+  win.sessAddRest(30); assert.equal(left(), 180);
+  win.sessTogglePause(); win.sessAddRest(-30); assert.equal(left(), 150); win.sessTogglePause();
+  for (let i = 0; i < 4; i++) win.sessAddRest(-30);
   assert.equal(left(), 30);
   win.sessAddRest(-30);
   assert.equal(left(), null, 'termina el descanso');
