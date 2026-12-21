@@ -581,7 +581,7 @@
     <span style="font-weight:700;font-size:14px">Historial de entrenos</span>
     <span style="color:var(--text-3);font-size:18px">›</span>
   </button>
-  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.21.3</strong></div>
+  <div style="color:var(--text-3);font-size:12px;text-align:center;margin-top:28px">Healthforce · versión <strong id="app-version" style="color:var(--accent)">2026.12.21.4</strong></div>
 </section>
 
 <nav class="nav" id="bottom-nav">
@@ -4677,7 +4677,7 @@ function getDayPlan(ds) {
 }
 function setDayPlan(ds, typeIds) { localStorage.setItem(planKey(ds), JSON.stringify(typeIds)); }
 
-// ═══════════════ APP 10x: Progreso · Regla del día siguiente · Peso ═══════════════
+// ═══════════════ APP 10x: Progreso · Peso ═══════════════
 const QUEUE_EXPENSIVE = new Set(['tiron', 'piernas', 'empuje', 'upper-c', 'sprints', 'padel']);
 const KEY_LIFTS = [
   ['lat-pulldown', 'Jalón'], ['incline-db', 'Incl. mancuernas'], ['hip-thrust', 'Hip thrust'],
@@ -4716,41 +4716,7 @@ function liftHistory(exId) {
     .map(w => ({ date: w.date, e1rm: Math.max(...w.sets[exId].filter(s => s.weight !== '' && s.weight != null && s.reps).map(s => +s.weight * (1 + +s.reps / 30))) }));
 }
 
-// ── Pregunta del día siguiente (piernas/RDL) ──
-function dayAfterCheckHTML() {
-  // pregunta por la sesión de piernas de ayer o anteayer (ventana de 48h)
-  let yest = null;
-  for (const off of [1, 2]) {
-    const d = addDaysISO(todayStr(), -off);
-    if (loadWorkouts().some(x => x.date === d && x.sets && x.sets['rdl']) && !localStorage.getItem('hf_dayafter_' + d)) { yest = d; break; }
-  }
-  if (!yest) return '';
-  return `<div style="background:var(--surface);border:1px solid var(--accent-2);border-radius:var(--radius);padding:13px 14px;margin-bottom:14px">
-    <div style="font-weight:800;font-size:13px;margin-bottom:8px">🦵 Ayer hiciste piernas — ¿cómo amaneciste?</div>
-    <div style="display:flex;gap:8px">
-      <button onclick="answerDayAfter('${yest}','ok')" style="flex:1;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);color:var(--success);border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer">💪 Agujetas normales</button>
-      <button onclick="answerDayAfter('${yest}','pain')" style="flex:1;background:rgba(255,212,59,.1);border:1px solid rgba(255,212,59,.4);color:var(--gold);border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer">⚠️ Dolor punzante</button>
-    </div>
-    <div style="color:var(--text-3);font-size:11px;margin-top:6px">Tu respuesta decide si el RDL sube la próxima (regla del día siguiente)</div>
-  </div>`;
-}
-function answerDayAfter(date, ans) {
-  localStorage.setItem('hf_dayafter_' + date, ans);
-  toast(ans === 'ok' ? 'Regla aprobada — el RDL puede subir 💪' : 'Anotado — el RDL repite peso, sin culpa');
-  renderHome();
-}
-// La regla del día siguiente interviene la sugerencia del RDL
-const _suggestBase = suggestNextSession;
-suggestNextSession = function (exId, repsRange, dateStr) {
-  const s = _suggestBase(exId, repsRange, dateStr);
-  if (!s || exId !== 'rdl') return s;
-  const last = loadWorkouts().filter(w => w.sets && w.sets['rdl'] && w.date < (dateStr || todayStr())).sort((a, b) => a.date < b.date ? 1 : -1)[0];
-  if (!last) return s;
-  const ans = localStorage.getItem('hf_dayafter_' + last.date);
-  if (ans === 'pain') return Object.assign({}, s, { action: 'maintain', note: '⚠️ Reportaste dolor al día siguiente → se repite el peso (repetir también es progreso: es el tejido poniéndose al día)' });
-  if (ans === 'ok' && s.action !== 'down') return Object.assign({}, s, { note: (s.note || '') + ' · ✓ regla del día siguiente aprobada' });
-  return s;
-};
+// 21/12: se quitaron la pregunta del día siguiente (y su regla sobre el RDL) y el aviso de recovery en rojo: lo de coach lo maneja Grokbot.
 
 // ── FASE 1 (rediseño oct-2026): cargas de arranque de técnica/conexión ──
 // Hasta que loguees la primera sesión de un ejercicio DESPUÉS del inicio de la fase, la sugerencia
@@ -5301,18 +5267,6 @@ function pacePlan() {
 
 // 21/12: la tarjeta "Coach semanal" se quitó: los análisis de la semana los hace Grokbot.
 
-// ── Autorregulación Whoop: recovery rojo + día caro ──
-function recoveryHintHTML() {
-  try {
-    const rec = whoopState && whoopState.recovery;
-    if (!rec || rec.recovery_score == null || rec.recovery_score >= 34) return '';
-    const head = queueHead();
-    if (!head || !QUEUE_EXPENSIVE.has(head)) return '';
-    const n = (DAY_TEMPLATES.find(t => t.type_id === head) || {}).name || head;
-    return `<div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.35);border-radius:var(--radius);padding:11px 14px;margin-bottom:14px;font-size:13px">
-      🔋 <strong>Recovery en rojo (${rec.recovery_score}%)</strong> y hoy toca ${n}. Tu cuerpo pide el día barato — considerá Z2 suave o caminata y correr la cola (botón Saltear no: simplemente entrená otra cosa con "Cambiar").</div>`;
-  } catch (e) { return ''; }
-}
 
 // ── Pantalla de Progreso ──
 let pgExercise = null;
@@ -5465,7 +5419,7 @@ function renderTodayActivities() {
   const guard = isToday && queueGuardNote ? `<div style="color:var(--text-3);font-size:12px;margin-bottom:8px">${queueGuardNote}</div>` : '';
   const inner = `${doneHTML}${heroHTML}${restHTML}${notesHTML}${guard}<div style="display:flex;gap:18px;justify-content:center;margin-bottom:14px">${links.join('')}</div>`;
 
-  const notice = (ds === todayStr()) ? (dayAfterCheckHTML() + recoveryHintHTML()) : ''; // 11/12: sin "quedó sin hacer" ni la card de Fase 1
+  const notice = ''; // 11/12: sin "quedó sin hacer" ni la card de Fase 1
   el.innerHTML = `<div style="margin-bottom:16px">
     ${inner}
     ${notice}

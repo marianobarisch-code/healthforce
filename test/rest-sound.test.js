@@ -104,7 +104,7 @@ async function withApp(fn) {
 }
 
 test('versión', () => withApp(async win => {
-  assert.equal(win.document.getElementById('app-version').textContent, '2026.12.21.3');
+  assert.equal(win.document.getElementById('app-version').textContent, '2026.12.21.4');
 }));
 
 test('descanso de 90": pre-aviso a los 10", 3-2-1 y tono final, una sola vez cada uno', () => withApp(async (win, clock) => {
